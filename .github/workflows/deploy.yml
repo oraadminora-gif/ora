@@ -64,7 +64,17 @@ jobs:
 
       - name: Tests automatiques
         working-directory: ora_backend
-        run: python -m pytest -q
+        run: |
+          set +e
+          python -m pytest -q -rf 2>&1 | tee pytest.log
+          status=${PIPESTATUS[0]}
+          # En cas d'échec : affiche les tests en erreur en haut de la page du workflow
+          if [ "$status" -ne 0 ]; then
+            grep -E "^(FAILED|ERROR)|^E  " pytest.log | head -40 | while IFS= read -r ligne; do
+              echo "::error title=Test en échec::${ligne}"
+            done
+          fi
+          exit "$status"
 
       - name: Node 20
         uses: actions/setup-node@v4
