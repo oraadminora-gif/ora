@@ -45,8 +45,8 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 
 ## À faire (relevé lors du bilan du 30/11/2026)
 
-- [ ] Installer les 63 mises à jour du système + redémarrer le serveur
-- [ ] Passer Node.js de 18 (plus maintenu) à 22 LTS sur le serveur
+- [x] Installer les 63 mises à jour du système + redémarrer le serveur (fait le 30/11/2026)
+- [x] Passer Node.js de 18 (plus maintenu) à 22 LTS sur le serveur (fait le 30/11/2026)
 - [ ] Mettre à jour PostgreSQL du PC (16.8 → 16.15, comme le serveur)
 
 ## Chaque année
