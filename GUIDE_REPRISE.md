@@ -1,0 +1,391 @@
+# Guide de reprise du site ORA (OPORA)
+
+Ce guide permet à une personne qui découvre le projet d'en assurer le
+fonctionnement au quotidien : mettre à jour le site, surveiller,
+sauvegarder, entretenir et réagir en cas de panne.
+
+> Aucun mot de passe ne figure ici (le dépôt GitHub est **public**).
+> Les accès se transmettent de personne à personne (voir § 3).
+
+Site : https://objectifreussirapprentissage.eu — dernière mise à jour du guide : 30/11/2026.
+
+---
+
+## 1. État du projet en bref
+
+### Ce qui est solide
+
+- **Technologies répandues et durables** : Django (Python) pour le serveur,
+  React pour les pages, PostgreSQL pour la base de données. N'importe quel
+  développeur web les connaît.
+- **Versions maintenues longtemps** : Django 5.2 LTS (sécurité assurée
+  jusqu'en avril 2028), Ubuntu 24.04 LTS (2029), Python 3.12 (2028),
+  PostgreSQL 16 (2028), Node.js 22 (2027).
+- **Données protégées** : sauvegarde chaque nuit, sauvegarde avant chaque
+  mise à jour, copie sur un PC, restauration testée et documentée, purge
+  RGPD automatique, journal d'audit (qui a fait quoi).
+- **Mises en ligne contrôlées** : 28 tests automatiques tournent avant chaque
+  mise en ligne ; un test en échec bloque tout. Une personne valide d'un clic.
+- **Surveillance** : un mail arrive en cas d'erreur sur le site, et
+  UptimeRobot prévient en moins de 5 minutes si le site est hors ligne.
+- **Serveur sain** (bilan du 30/11/2026) : à jour, disque à 19 %, sécurisé
+  (pare-feu, blocage automatique des attaques, certificat HTTPS automatique).
+
+### Ce qui reste fragile
+
+1. **Une seule personne, un seul serveur.**
+   - Tout le savoir-faire et les accès reposent sur une personne : ce guide
+     et la transmission des accès (§ 3) servent à réduire ce risque.
+   - Hors du serveur, les sauvegardes n'existent que sur **un seul PC**. Si
+     ce PC et le serveur étaient perdus en même temps, les données le
+     seraient aussi. → Copier de temps en temps le dossier `backups/` sur un
+     second support (disque externe, cloud privé).
+   - La procédure de restauration a été testée sur PC, **pas encore sur un
+     vrai serveur** de secours.
+2. **Les tests ne couvrent qu'une partie du site.**
+   - Les 28 tests vérifient les parcours principaux côté serveur (demande
+     d'un jeune, affectation, acceptation, clôture, évaluation, mails, droits).
+     Les pages elles-mêmes (affichage, boutons) ne sont pas testées
+     automatiquement.
+   - 54 avertissements de typage existent dans le code des pages. Ils
+     n'empêchent pas le site de fonctionner, mais certains peuvent cacher
+     de petits bugs d'affichage.
+
+### Points de vigilance (moins urgents)
+
+- **Brevo gratuit = 300 mails par jour.** Suffisant aujourd'hui ; à surveiller
+  si l'activité grandit fortement.
+- **Bibliothèque `xlsx`** (exports Excel) : faille connue sans correctif, mais
+  non exploitable ici (le site écrit des fichiers Excel, il n'en lit jamais).
+- **Avant avril 2028** : passer à la version LTS suivante de Django
+  (quelques jours de travail pour un développeur).
+
+---
+
+## 2. Comment le site fonctionne (vue d'ensemble)
+
+```
+ Visiteurs / membres
+        │  https://objectifreussirapprentissage.eu
+        ▼
+ ┌─────────────── Serveur Hetzner (Ubuntu) ───────────────┐
+ │  nginx  →  pages du site (React)                        │
+ │         →  /api/ : application Django (gunicorn, « ora ») │
+ │                       │                                 │
+ │                  PostgreSQL (base « ora_db »)            │
+ │  Tâches automatiques : sauvegarde 2h00, purge RGPD,     │
+ │  mises à jour de sécurité, renouvellement HTTPS          │
+ └────────────────────────────────────────────────────────┘
+        │ mails                       ▲ mise à jour (après validation)
+        ▼                             │
+     Brevo (envoi)               GitHub (code + vérifications)
+```
+
+| Élément | Rôle | Où |
+|---|---|---|
+| **GitHub** | Code du site, historique, vérifications automatiques, déclenchement des mises en ligne | github.com/oraadminora-gif/ora |
+| **Serveur Hetzner** | Fait tourner le site et la base de données | console.hetzner.com |
+| **Brevo** | Envoie les mails automatiques (300/jour gratuits) | app.brevo.com |
+| **UptimeRobot** | Vérifie toutes les 5 min que le site répond | uptimerobot.com |
+| **Gmail ora.adminora@gmail.com** | Reçoit alertes, demandes RGPD, formulaire de contact | gmail.com |
+| **PC de l'administrateur** | Copie des sauvegardes, développement | dossier `D:\M1_NEXA\ORA_Site` |
+
+Les mails automatiques envoyés par le site sont décrits dans le
+[manuel utilisateur](MANUEL_UTILISATEUR.md).
+
+---
+
+## 3. Les accès à transmettre
+
+Liste de tout ce que la personne qui reprend doit obtenir. **Chacun a ses
+propres identifiants** quand c'est possible : on ne partage jamais son mot
+de passe personnel.
+
+| Accès | Comment le donner | Pourquoi |
+|---|---|---|
+| **GitHub** | Elle crée son compte. Dépôt → Settings → Collaborators → *Add people*. Puis Settings → Environments → `production` → ajouter son compte dans *Required reviewers*. | Modifier le code, valider les mises en ligne |
+| **Serveur (SSH)** | Elle génère sa clé (§ 4) et envoie le fichier `.pub`. L'administrateur actuel l'ajoute sur le serveur : `ssh root@objectifreussirapprentissage.eu "cat >> /root/.ssh/authorized_keys"` en collant la clé. | Bilans, entretien, dépannage |
+| **Hetzner** (hébergeur) | Console Hetzner → projet → *Security / Members* : l'inviter | Facturation, console de secours si SSH ne répond plus, redémarrage forcé |
+| **Nom de domaine** | Chez le bureau d'enregistrement du domaine *(à renseigner : ……………)* | Renouvellement annuel du domaine — **s'il expire, le site disparaît** |
+| **Brevo** | Paramètres → Utilisateurs → inviter (ou transmettre l'accès au compte) | Quotas, journaux d'envoi des mails |
+| **UptimeRobot** | Transmettre l'accès au compte (l'offre gratuite n'a pas de membres d'équipe), ou ajouter son e-mail comme destinataire des alertes | Être prévenu des pannes |
+| **Gmail ora.adminora** | Transmettre l'accès, ou créer un transfert automatique vers sa boîte | Alertes `[OPORA ALERTE]`, demandes RGPD |
+| **Fichier de secrets du serveur** | Déjà sur le serveur : `/var/www/ora/.env`. Une copie existe sur le PC : `deploy/.env.production` (jamais sur GitHub). À transmettre **en main propre ou par un canal chiffré**. | Mots de passe base de données, Brevo, clé secrète Django |
+
+Pour **retirer** un accès : GitHub → Collaborators → *Remove* ; serveur →
+supprimer la ligne de sa clé dans `/root/.ssh/authorized_keys`.
+
+---
+
+## 4. Préparer son poste (une seule fois)
+
+Sur un PC Windows :
+
+1. **Installer Git** : https://git-scm.com/download/win (options par défaut).
+   Il fournit aussi « Git Bash », utilisé pour certains scripts.
+2. **Créer sa clé SSH** (dans PowerShell) :
+   ```powershell
+   ssh-keygen -t ed25519 -C "prenom.nom"
+   ```
+   Appuyer sur Entrée à chaque question. Envoyer à l'administrateur le
+   contenu du fichier `C:\Users\<vous>\.ssh\id_ed25519.pub` (la clé
+   **publique** ; ne jamais donner le fichier sans `.pub`).
+3. **Récupérer le projet** :
+   ```powershell
+   cd D:\
+   git clone https://github.com/oraadminora-gif/ora.git ORA_Site
+   cd ORA_Site
+   ```
+4. **Tester l'accès au serveur** (une fois la clé ajoutée) :
+   ```powershell
+   ssh root@objectifreussirapprentissage.eu "bash /var/www/ora/deploy/maintenance.sh"
+   ```
+   À la première connexion, répondre `yes`.
+
+Pour **développer** (modifier le code et le tester sur son PC), il faut en
+plus Python 3.12, Node.js 22 et PostgreSQL 16 : c'est un travail de
+développeur, hors du périmètre de ce guide.
+
+---
+
+## 5. Mettre à jour le site
+
+Le site ne se met **jamais** à jour tout seul : une personne valide chaque
+mise en ligne.
+
+1. La modification est envoyée sur GitHub (`git push`), par un développeur
+   ou par Claude.
+2. GitHub lance les **vérifications** (2 à 3 minutes) : le serveur démarre,
+   les 28 tests passent, les pages se construisent.
+   - En cas d'échec : mail de GitHub, **rien n'est mis en ligne**. Le détail
+     s'affiche en haut de la page du workflow.
+3. Un mail « *production is waiting for your review* » arrive.
+4. Aller sur https://github.com/oraadminora-gif/ora/actions → cliquer le
+   déploiement le plus récent → **Review deployments** → cocher
+   `production` → **Approve and deploy**.
+5. 1 à 3 minutes plus tard, l'étape passe au vert : le site est à jour.
+   Le serveur a fait automatiquement une sauvegarde de la base juste avant.
+
+**Si plusieurs déploiements attendent**, approuver uniquement le plus récent
+(il contient tout) : le serveur récupère toujours la dernière version.
+
+**Revenir en arrière** si une mise à jour pose problème : un développeur
+annule la modification (`git revert`), la pousse, et on approuve ce nouveau
+déploiement.
+
+**Mise à jour manuelle de secours** (si GitHub ne fonctionne pas) :
+```powershell
+ssh root@objectifreussirapprentissage.eu "bash /var/www/ora/deploy/update.sh"
+```
+
+---
+
+## 6. Les sauvegardes
+
+### Ce qui se fait tout seul
+
+| Quoi | Quand | Où | Conservation |
+|---|---|---|---|
+| Sauvegarde complète de la base | Chaque nuit à 2h00 | Serveur : `/var/www/ora/backups/` | 30 jours |
+| Sauvegarde avant mise à jour | À chaque déploiement | Même dossier | 30 jours |
+| Copie sur le PC | Planificateur de tâches Windows (quand le PC est allumé) | PC : `D:\M1_NEXA\ORA_Site\backups\` | 60 jours |
+
+Les fichiers s'appellent `ora_db_AAAA-MM-JJ_HHhMM.sql.gz` (date et heure).
+
+### Rapatrier les sauvegardes à la main
+
+Si le PC est resté éteint longtemps :
+```powershell
+powershell -ExecutionPolicy Bypass -File deploy\sync_backups_local.ps1
+```
+Le résultat est noté dans `backups\sync.log`.
+
+> **Recommandé** : copier de temps en temps le dossier `backups\` sur un
+> disque externe ou un cloud privé. Ces fichiers contiennent des données
+> personnelles : ne jamais les mettre dans un endroit public ou partagé.
+
+### Vérifier qu'une sauvegarde est utilisable (tous les mois)
+
+Dans **Git Bash**, depuis le dossier du projet :
+```bash
+bash deploy/test_restauration.sh
+```
+Le script restaure la dernière sauvegarde dans une base temporaire sur le
+PC, compte les données, puis supprime cette base. Il doit finir par
+« ✓ Test réussi ». Il nécessite PostgreSQL installé sur le PC.
+
+### Restaurer la base sur le serveur (situation grave uniquement)
+
+À utiliser seulement si les données du site sont perdues ou abîmées. **Tout
+ce qui a été saisi après la sauvegarde choisie sera perdu.**
+
+1. Se connecter au serveur : `ssh root@objectifreussirapprentissage.eu`
+2. Choisir la sauvegarde : `ls -lt /var/www/ora/backups/ | head`
+3. Lancer :
+   ```bash
+   bash /var/www/ora/deploy/restore_db.sh /var/www/ora/backups/ora_db_AAAA-MM-JJ_HHhMM.sql.gz
+   ```
+4. Taper `RESTAURER` pour confirmer. Le script fait une copie de sécurité de
+   la base actuelle, arrête le site, restaure, met la structure à niveau,
+   redémarre et vérifie que le site répond.
+
+Si le serveur entier est perdu : en recréer un chez Hetzner et suivre
+`deploy/setup_vps.sh` (en-tête du script), puis restaurer avec une
+sauvegarde du PC (la copier d'abord sur le nouveau serveur avec `scp`).
+C'est une opération pour un développeur.
+
+---
+
+## 7. La surveillance
+
+### Les alertes du site (mails `[OPORA ALERTE]`)
+
+- Envoyées à **ora.adminora@gmail.com** dès qu'une erreur se produit : page
+  en erreur, mail qui ne part pas, tâche de fond qui plante.
+- Le mail contient le détail technique : le transmettre tel quel à un
+  développeur (ou à Claude) pour diagnostic.
+- Anti-avalanche : la même erreur n'est envoyée qu'une fois par heure,
+  30 alertes maximum par jour.
+- Tester que les alertes arrivent :
+  ```powershell
+  ssh root@objectifreussirapprentissage.eu "cd /var/www/ora/ora_backend && ../.venv/bin/python manage.py sendtestemail --admins"
+  ```
+- Changer l'adresse destinataire : ajouter `PROD_ADMIN_EMAIL=nouvelle@adresse`
+  dans `/var/www/ora/.env` sur le serveur, puis `systemctl restart ora`.
+
+### UptimeRobot (site complètement hors ligne)
+
+- Compte gratuit, moniteur **HTTP(s)** sur
+  `https://objectifreussirapprentissage.eu/api/health/`, toutes les 5 minutes.
+- Mail « **is down** » si le site ne répond plus, puis « **is up** » quand il
+  revient.
+- Les boutons « Upgrade » et cadenas sont des options payantes : inutiles ici.
+- **Recréer le moniteur** (nouveau compte) : uptimerobot.com → *Register
+  for FREE* → *+ New monitor* → type `HTTP(s)`, URL ci-dessus, intervalle
+  5 minutes, alerte par e-mail → *Create monitor*. Il doit afficher « Up ».
+- Une fausse alerte isolée (down puis up aussitôt) n'est pas inquiétante.
+
+### L'adresse de santé
+
+`https://objectifreussirapprentissage.eu/api/health/` affiche
+`{"status":"ok"}` si le serveur **et** la base de données fonctionnent. On
+peut l'ouvrir dans un navigateur à tout moment.
+
+---
+
+## 8. L'entretien mensuel (environ 30 minutes)
+
+Le détail des commandes est dans [deploy/ENTRETIEN.md](deploy/ENTRETIEN.md).
+En résumé :
+
+1. **Bilan du serveur** (ne modifie rien) :
+   ```powershell
+   ssh root@objectifreussirapprentissage.eu "bash /var/www/ora/deploy/maintenance.sh"
+   ```
+   Il vérifie services, site, disque, sauvegardes, tâches programmées,
+   certificat HTTPS, mises à jour. Il doit finir par **« ✓ Tout est en ordre »**.
+2. **S'il y a des mises à jour** : relancer avec `--appliquer`. Si un
+   redémarrage est demandé, le faire hors des heures d'usage (site coupé 1 à
+   2 minutes) :
+   ```powershell
+   ssh root@objectifreussirapprentissage.eu "reboot"
+   ```
+   puis attendre 2 minutes et refaire le bilan.
+3. **Tester une sauvegarde** : `bash deploy/test_restauration.sh` (§ 6).
+4. **Failles dans les bibliothèques du code** : demander à un développeur
+   ou à Claude « lance l'audit de sécurité des dépendances ».
+5. **Parcourir** les mails `[OPORA ALERTE]` et l'état UptimeRobot du mois.
+
+Comprendre un « ✗ » du bilan :
+
+| Message | Que faire |
+|---|---|
+| `ora ARRÊTÉ` / site ne répond pas | Voir § 9 « Le site ne répond plus » |
+| `disque utilisé à … %` (> 80 %) | Faire appel à un développeur (logs ou sauvegardes à nettoyer) |
+| `dernière sauvegarde il y a … h` | La sauvegarde nocturne ne tourne plus : faire appel à un développeur |
+| `expire dans … jours` (certificat) | `ssh root@… "certbot renew"` puis refaire le bilan |
+| `REDÉMARRAGE nécessaire` | Redémarrer hors heures d'usage (étape 2 ci-dessus) |
+
+---
+
+## 9. Que faire si…
+
+**Le site ne répond plus** (mail UptimeRobot « down »)
+1. Ouvrir https://objectifreussirapprentissage.eu/api/health/ pour confirmer.
+2. Redémarrer l'application :
+   ```powershell
+   ssh root@objectifreussirapprentissage.eu "systemctl restart ora nginx"
+   ```
+3. Si ça ne suffit pas, redémarrer le serveur : `ssh root@… "reboot"`.
+4. Si SSH ne répond plus du tout : console Hetzner → le serveur → *Power* →
+   *Reset*.
+5. Lire les dernières erreurs à transmettre à un développeur :
+   ```powershell
+   ssh root@objectifreussirapprentissage.eu "journalctl -u ora -n 80 --no-pager"
+   ```
+
+**Un mail automatique ne part plus**
+1. Chercher un mail `[OPORA ALERTE]` : il donne la cause.
+2. Vérifier sur app.brevo.com → *Transactionnel* → *Logs* si le mail y
+   apparaît (envoyé, bloqué, quota dépassé).
+3. Si rien n'apparaît chez Brevo, le problème est dans le site : transmettre
+   l'alerte à un développeur.
+
+**Une mise à jour a cassé quelque chose** : revenir en arrière (§ 5).
+
+**Une personne demande l'accès, la rectification ou la suppression de ses
+données (RGPD)** : les demandes arrivent sur ora.adminora@gmail.com. Les
+fiches se gèrent depuis les espaces ACP/CN ou l'administration du site
+(`/shams/`). Répondre sous un mois.
+
+**Un membre a oublié son mot de passe** : il n'y a pas de réinitialisation
+automatique. La page de connexion invite à écrire à ora.adminora@gmail.com.
+L'administrateur se connecte à l'administration du site
+(https://objectifreussirapprentissage.eu/shams/) → *Utilisateurs* → le
+compte → lien « formulaire » sous le mot de passe → saisir un mot de passe
+provisoire, puis le communiquer à la personne par un canal sûr (téléphone
+plutôt que mail).
+
+---
+
+## 10. Calendrier des échéances
+
+| Quand | Quoi | Qui |
+|---|---|---|
+| Chaque mois | Entretien (§ 8) | Administrateur |
+| Tous les 90 jours | Certificat HTTPS : **automatique** (vérifié par le bilan) | — |
+| Chaque année | Renouveler le **nom de domaine** chez le bureau d'enregistrement | Administrateur |
+| Chaque année | Mettre à jour PostgreSQL sur le PC | Administrateur |
+| Courant 2027 | Préparer le passage à la LTS suivante de Django | Développeur |
+| Avant avril 2028 | Fin du support de Django 5.2, Python 3.12, PostgreSQL 16 : migration | Développeur |
+| 2029 | Fin du support d'Ubuntu 24.04 : passer à la LTS suivante | Développeur |
+
+### À vérifier une fois (relevé le 30/11/2026)
+
+- [ ] La purge automatique du **journal d'audit** (conservation 3 mois) est-elle
+  programmée ? Vérifier avec
+  `ssh root@objectifreussirapprentissage.eu "crontab -l"`. Si aucune ligne ne
+  contient `purge_audit_logs`, demander à un développeur (ou à Claude) de
+  l'ajouter.
+- [ ] Renseigner le bureau d'enregistrement du nom de domaine au § 3.
+- [ ] Faire une copie du dossier `backups\` sur un second support.
+
+---
+
+## 11. Petit lexique
+
+| Mot | Signification |
+|---|---|
+| **Serveur** | Ordinateur loué chez Hetzner, allumé en permanence, qui fait tourner le site |
+| **SSH** | Connexion sécurisée au serveur depuis PowerShell (`ssh root@…`) |
+| **Clé SSH** | Paire de fichiers qui remplace le mot de passe : la partie `.pub` se donne, l'autre jamais |
+| **GitHub** | Site qui stocke le code et son historique |
+| **Commit / push** | Enregistrer une modification du code / l'envoyer sur GitHub |
+| **Déploiement** | Installer la nouvelle version du code sur le serveur |
+| **Workflow / Actions** | Les vérifications et le déploiement lancés par GitHub |
+| **Base de données** | Là où sont rangées toutes les informations (jeunes, mentors, mentorats…) |
+| **Sauvegarde** | Copie complète de la base à un instant donné |
+| **Restauration** | Remettre une sauvegarde à la place de la base actuelle |
+| **Brevo** | Service qui envoie les mails du site |
+| **LTS** | Version maintenue longtemps (plusieurs années) |
+| **`.env`** | Fichier qui contient les mots de passe du site ; jamais sur GitHub |
