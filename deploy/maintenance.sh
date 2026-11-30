@@ -45,6 +45,7 @@ main() {
     fi
     crontab -l 2>/dev/null | grep -q backup_db.sh && ok "sauvegarde nocturne programmée" || alerte "sauvegarde nocturne absente du cron"
     crontab -l 2>/dev/null | grep -q purge_donnees_perimees && ok "purge RGPD mensuelle programmée" || alerte "purge RGPD absente du cron"
+    crontab -l 2>/dev/null | grep -q purge_audit_logs && ok "purge du journal d'audit programmée" || alerte "purge du journal d'audit absente du cron"
 
     titre "Certificat HTTPS"
     fin=$(echo | openssl s_client -servername "$DOMAIN" -connect "$DOMAIN:443" 2>/dev/null | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)

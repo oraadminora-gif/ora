@@ -135,11 +135,12 @@ echo "fail2ban configuré (jails : sshd, ora-login, ora-admin-login)."
 
 echo "=== [11/11] Tâches planifiées (cron) ==="
 chmod +x $PROJECT_DIR/deploy/backup_db.sh
-( crontab -l 2>/dev/null | grep -v 'deploy/backup_db.sh' | grep -v 'purge_donnees_perimees' ; \
+( crontab -l 2>/dev/null | grep -v 'deploy/backup_db.sh' | grep -v 'purge_donnees_perimees' | grep -v 'purge_audit_logs' ; \
   echo "0 2 * * * bash $PROJECT_DIR/deploy/backup_db.sh" ; \
-  echo "0 3 1 * * cd $PROJECT_DIR/ora_backend && $PROJECT_DIR/.venv/bin/python manage.py purge_donnees_perimees --apply >> /var/log/ora/purge.log 2>&1" \
+  echo "0 3 1 * * cd $PROJECT_DIR/ora_backend && $PROJECT_DIR/.venv/bin/python manage.py purge_donnees_perimees --apply >> /var/log/ora/purge.log 2>&1" ; \
+  echo "15 3 1 * * cd $PROJECT_DIR/ora_backend && $PROJECT_DIR/.venv/bin/python manage.py purge_audit_logs --apply >> /var/log/ora/purge.log 2>&1" \
 ) | crontab -
-echo "Cron installés : sauvegarde DB quotidienne (2h), purge RGPD mensuelle (1er du mois, 3h)."
+echo "Cron installés : sauvegarde DB quotidienne (2h), purge RGPD mensuelle (1er du mois, 3h), purge du journal d'audit (1er du mois, 3h15)."
 
 echo ""
 echo "╔══════════════════════════════════════════╗"

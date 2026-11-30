@@ -73,8 +73,9 @@ Site : https://objectifreussirapprentissage.eu — dernière mise à jour du gui
  │         →  /api/ : application Django (gunicorn, « ora ») │
  │                       │                                 │
  │                  PostgreSQL (base « ora_db »)            │
- │  Tâches automatiques : sauvegarde 2h00, purge RGPD,     │
- │  mises à jour de sécurité, renouvellement HTTPS          │
+ │  Tâches automatiques : sauvegarde 2h00, purges RGPD et   │
+ │  journal d'audit (le 1er du mois), mises à jour de       │
+ │  sécurité, renouvellement HTTPS                          │
  └────────────────────────────────────────────────────────┘
         │ mails                       ▲ mise à jour (après validation)
         ▼                             │
@@ -362,11 +363,9 @@ plutôt que mail).
 
 ### À vérifier une fois (relevé le 30/11/2026)
 
-- [ ] La purge automatique du **journal d'audit** (conservation 3 mois) est-elle
-  programmée ? Vérifier avec
-  `ssh root@objectifreussirapprentissage.eu "crontab -l"`. Si aucune ligne ne
-  contient `purge_audit_logs`, demander à un développeur (ou à Claude) de
-  l'ajouter.
+- [x] Purge automatique du **journal d'audit** (conservation 3 mois) :
+  programmée le 1er du mois à 3h15 (vérifié le 30/11/2026 ; contrôlée par
+  le bilan mensuel).
 - [ ] Renseigner le bureau d'enregistrement du nom de domaine au § 3.
 - [ ] Faire une copie du dossier `backups\` sur un second support.
 
