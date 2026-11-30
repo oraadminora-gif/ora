@@ -129,6 +129,22 @@ class PoleAdmin(admin.ModelAdmin):
     list_filter    = ('status', 'etat_activite')
     search_fields  = ('code', 'name')
     ordering       = ('code',)
+
+    def has_delete_permission(self, request, obj=None):
+        # Supprimer un pôle effacerait en cascade ses animateurs, mentors,
+        # demandes, mentorats et établissements : seul un pôle vide peut
+        # l'être. Sinon, le passer en Inactif. Sans objet précis (liste,
+        # action groupée), la suppression est désactivée.
+        if obj is None:
+            return False
+        from core.models import Animateur, Mentor, YoungRequest, Mentorat
+        return not (
+            Animateur.objects.filter(pole=obj).exists()
+            or Mentor.objects.filter(pole=obj).exists()
+            or YoungRequest.objects.filter(pole=obj).exists()
+            or Mentorat.objects.filter(pole=obj).exists()
+            or obj.etablissements.exists()
+        ) and super().has_delete_permission(request, obj)
     list_per_page  = 20
     filter_horizontal = ('departments',)
 

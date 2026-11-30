@@ -104,7 +104,9 @@ export function CNPoles() {
     try {
       await api.delete(`/poles/${id}/`);
       fetchPoles();
-    } catch {
+    } catch (err) {
+      const e = err as { response?: { data?: { error?: string } } };
+      alert(e?.response?.data?.error || "La suppression du pôle a échoué. Réessayez ou contactez l'administrateur.");
     }
   };
 

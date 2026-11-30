@@ -35,6 +35,32 @@ class PoleViewSet(viewsets.ModelViewSet):
         # list and retrieve are readable by any authenticated user (ACP needs pole list)
         return [IsAuthenticated()]
 
+    def destroy(self, request, *args, **kwargs):
+        """
+        Supprimer un pôle effacerait en cascade ses animateurs, mentors,
+        demandes, mentorats et établissements : on ne l'autorise que pour un
+        pôle vide (créé par erreur). Sinon, il faut le passer en Inactif.
+        """
+        pole = self.get_object()
+        contenu = [
+            (Animateur.objects.filter(pole=pole).count(),    'animateur(s)'),
+            (Mentor.objects.filter(pole=pole).count(),       'mentor(s)'),
+            (YoungRequest.objects.filter(pole=pole).count(), 'demande(s) de jeunes'),
+            (Mentorat.objects.filter(pole=pole).count(),     'mentorat(s)'),
+            (pole.etablissements.count(),                     'établissement(s)'),
+        ]
+        restant = [f"{n} {label}" for n, label in contenu if n]
+        if restant:
+            return Response(
+                {"error": (
+                    f"Le pôle {pole.code or pole.name} ne peut pas être supprimé : il contient "
+                    f"{', '.join(restant)}. Les supprimer effacerait aussi tout cet historique. "
+                    f"Passez plutôt le pôle en « Inactif » (icône crayon → Statut)."
+                )},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return super().destroy(request, *args, **kwargs)
+
     @action(detail=True, methods=['get'])
     def dashboard(self, request, pk=None):
         """Dashboard d'un pôle spécifique"""

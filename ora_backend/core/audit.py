@@ -106,12 +106,21 @@ def write_audit_log(action: str, instance, changes: dict, user=None, ip=None):
     if user is None and ip is None:
         user, ip = get_audit_actor()
 
+    from core.models import Pole
+
     pole = _resolve_pole(instance)
+    pole_fk = pole
+    if action == 'DELETE' and isinstance(instance, Pole):
+        # Le pôle vient d'être supprimé : on ne peut plus pointer vers lui.
+        # On détache les entrées qui le référencent encore (dont celles écrites
+        # pendant la suppression) ; son code reste dans pole_name.
+        AuditLog.objects.filter(pole_id=instance.pk).update(pole=None)
+        pole_fk = None
 
     AuditLog.objects.create(
         user=user,
         user_repr=_actor_repr(user),
-        pole=pole,
+        pole=pole_fk,
         pole_name=(pole.code or pole.name) if pole else '',
         action=action,
         model_name=instance.__class__.__name__,

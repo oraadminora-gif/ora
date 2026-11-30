@@ -229,3 +229,32 @@ def test_ap_ne_touche_pas_aux_mentors_d_une_autre_association(pole):
 def test_adresse_de_sante():
     r = client_pour().get('/api/health/')
     assert r.status_code == 200 and r.json() == {'status': 'ok'}
+
+
+# ─── Suppression d'un pôle ──────────────────────────────────────────────────
+
+def _cn_complet():
+    from api.tests.factories import CNMemberFactory
+    return CNMemberFactory(cn_acces_complet=True).user
+
+
+def test_pole_avec_donnees_ne_peut_pas_etre_supprime(pole):
+    """Supprimer le pôle effacerait en cascade animateurs, mentors, demandes…"""
+    from core.models import Animateur, Pole
+    MentorFactory(pole=pole['pole'], association=pole['association'])
+    r = client_pour(_cn_complet()).delete(f"/api/poles/{pole['pole'].id}/")
+    assert r.status_code == 409
+    assert 'Inactif' in r.data['error'] and 'mentor' in r.data['error']
+    assert Pole.objects.filter(id=pole['pole'].id).exists()
+    assert Animateur.objects.filter(pole=pole['pole']).count() == 2
+
+
+def test_pole_vide_peut_etre_supprime():
+    """Régression : le journal d'audit faisait échouer la suppression."""
+    from core.models import AuditLog, Pole
+    vide = PoleFactory(code='971')
+    r = client_pour(_cn_complet()).delete(f'/api/poles/{vide.id}/')
+    assert r.status_code == 204
+    assert not Pole.objects.filter(id=vide.id).exists()
+    trace = AuditLog.objects.get(action='DELETE', model_name='Pole', object_id=str(vide.id))
+    assert trace.pole is None and trace.pole_name == '971'
