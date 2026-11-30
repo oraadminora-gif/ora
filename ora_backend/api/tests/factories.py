@@ -30,24 +30,10 @@ class DepartmentFactory(factory.django.DjangoModelFactory):
 class PoleFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Pole
-        skip_postgeneration_save = True   # ← ajouté
 
     code = factory.Sequence(lambda n: f'P{n:03d}')
     name = factory.Faker('city')
     status = 'ACTIVE'
-
-    @factory.post_generation
-    def associations(self, create, extracted, **kwargs):
-        if not create:
-            return
-
-        if extracted:
-            for association in extracted:
-                association.pole = self
-                association.save()
-        else:
-            AssociationFactory(pole=self)
-
 
 
 class AssociationFactory(factory.django.DjangoModelFactory):
@@ -57,7 +43,6 @@ class AssociationFactory(factory.django.DjangoModelFactory):
     code = factory.Sequence(lambda n: f'ASSO{n:03d}')
     name = factory.Faker('company')
     is_active = True
-    pole = factory.SubFactory(PoleFactory)
 
 
 class CNMemberFactory(factory.django.DjangoModelFactory):

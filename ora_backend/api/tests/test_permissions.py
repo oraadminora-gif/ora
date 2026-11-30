@@ -21,13 +21,13 @@ class TestPermissions(APITestCase):
         # etc.
 
     def test_is_ap(self):
+        # L'ACP hérite des droits de l'AP ; un mentor ou un simple compte non.
         permission = IsAP()
         request = self.factory.get('/')
-        request.user = self.ap
-        self.assertTrue(permission.has_permission(request, None))
-        request.user = self.acp
-        self.assertFalse(permission.has_permission(request, None))
-        # etc.
+        for user, attendu in [(self.ap, True), (self.acp, True),
+                              (self.mentor, False), (self.user_simple, False)]:
+            request.user = user
+            self.assertEqual(permission.has_permission(request, None), attendu)
 
     def test_is_acp(self):
         permission = IsACP()

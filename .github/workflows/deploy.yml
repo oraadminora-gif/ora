@@ -2,7 +2,8 @@
 #  ORA — Vérification puis déploiement en production
 #
 #  À chaque push sur main :
-#    1. « Vérifications » : le backend démarre, le frontend se construit
+#    1. « Vérifications » : le backend démarre, les tests passent,
+#       le frontend se construit
 #    2. « Déploiement »   : attend votre validation (environnement
 #       "production"), puis lance deploy/update.sh sur le serveur
 #
@@ -26,6 +27,22 @@ jobs:
   verify:
     name: Vérifications
     runs-on: ubuntu-latest
+    # Base PostgreSQL jetable pour les tests (aucun lien avec la production)
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      ENVIRONMENT: development
+      DEV_DB_PASSWORD: ci_test
+      DEV_DB_HOST: localhost
     steps:
       - uses: actions/checkout@v4
 
@@ -44,6 +61,10 @@ jobs:
         run: |
           python manage.py check
           python manage.py makemigrations --check --dry-run
+
+      - name: Tests automatiques
+        working-directory: ora_backend
+        run: python -m pytest -q
 
       - name: Node 20
         uses: actions/setup-node@v4

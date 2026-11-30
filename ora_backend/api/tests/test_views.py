@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 from django.urls import reverse
 from rest_framework.test import APITestCase, APIClient
 from rest_framework import status
@@ -93,7 +95,7 @@ class TestMatchingViews(APITestCase):
     def setUp(self):
         self.client = APIClient()
         self.pole = PoleFactory()
-        self.association = AssociationFactory(pole=self.pole)
+        self.association = AssociationFactory()
 
         # ACP (coordinateur)
         self.acp = AnimateurFactory(
@@ -117,8 +119,7 @@ class TestMatchingViews(APITestCase):
 
         self.demande = YoungRequestFactory(
             pole=self.pole,
-            association=self.association,
-            status='PENDING'
+            status='NEW'
         )
 
     def test_matching_suggestions(self):
@@ -130,7 +131,8 @@ class TestMatchingViews(APITestCase):
         self.assertIn('suggestions', response.data)
         self.assertIn('demande', response.data)
 
-    def test_assign_mentor(self):
+    @patch('api.views.pole.matching._send_mentorat_emails')
+    def test_assign_mentor(self, send_emails):
         self.client.force_authenticate(user=self.acp)
         url = '/api/pole/matching/assign/'
         data = {
@@ -146,9 +148,16 @@ class TestMatchingViews(APITestCase):
         self.assertTrue(response.data['success'])
         self.assertIn('mentorat_id', response.data)
 
-        # Vérifie que le mentorat est créé
-        self.assertTrue(Mentorat.objects.filter(id=response.data['mentorat_id']).exists())
+        # Le mentorat est créé EN ATTENTE de la réponse du mentor (lien
+        # accepter/refuser envoyé par mail), suivi par l'AP de l'association
+        mentorat = Mentorat.objects.get(id=response.data['mentorat_id'])
+        self.assertEqual(mentorat.status, 'PENDING')
+        self.assertEqual(mentorat.ap_responsable, self.ap_animateur)
+        self.demande.refresh_from_db()
+        self.assertEqual(self.demande.status, 'PENDING')
+        send_emails.assert_called_once()
 
-        # Vérifie mise à jour disponibilité
+        # La place du mentor n'est décomptée qu'à son acceptation : seuls les
+        # mentorats ACTIVE comptent (recalcul automatique, core/signals.py)
         self.mentor.refresh_from_db()
-        self.assertEqual(self.mentor.disponibilite_reelle, 0)
+        self.assertEqual(self.mentor.disponibilite_reelle, self.mentor.max_capacity)
