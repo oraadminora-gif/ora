@@ -157,6 +157,13 @@ REST_FRAMEWORK = {
     },
 }
 
+# En production, l'API répond uniquement en JSON : pas de pages HTML
+# « Django REST framework » qui exposent les noms et descriptions des
+# endpoints à n'importe quel visiteur. En développement, elles restent
+# disponibles pour tester l'API dans le navigateur.
+if not DEBUG:
+    REST_FRAMEWORK['DEFAULT_RENDERER_CLASSES'] = ['rest_framework.renderers.JSONRenderer']
+
 # JWT Configuration
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=60),
