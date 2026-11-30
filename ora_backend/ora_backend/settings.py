@@ -10,7 +10,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Lit ENVIRONMENT=development|production dans .env
 # puis utilise le préfixe DEV_ ou PROD_ pour toutes les variables
-_ENV = config('ENVIRONMENT', default='development').upper()[:4]   # 'DEV' ou 'PROD'
+_ENV = 'PROD' if config('ENVIRONMENT', default='development').strip().lower().startswith('prod') else 'DEV'
 
 def env(key, default=None, **kwargs):
     return config(f'{_ENV}_{key}', default=default, **kwargs)
@@ -191,7 +191,13 @@ CORS_ALLOW_CREDENTIALS = True
 
 # ==================== EMAIL ====================
 # Brevo (ex-Sendinblue) SMTP — 300 emails/jour gratuits
-EMAIL_BACKEND       = 'django.core.mail.backends.smtp.EmailBackend'
+# En développement, les mails ne partent jamais : ils s'affichent dans le
+# terminal. Pour tester un vrai envoi en local : DEV_EMAIL_BACKEND=
+# django.core.mail.backends.smtp.EmailBackend dans .env
+EMAIL_BACKEND       = env('EMAIL_BACKEND', default=(
+    'django.core.mail.backends.smtp.EmailBackend' if _ENV == 'PROD'
+    else 'django.core.mail.backends.console.EmailBackend'
+))
 EMAIL_HOST          = 'smtp-relay.brevo.com'
 EMAIL_PORT          = 587
 EMAIL_USE_TLS       = True

@@ -40,7 +40,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      ENVIRONMENT: dev          # → variables DEV_* (voir _ENV dans settings.py)
+      ENVIRONMENT: development  # → variables DEV_*
       DEV_DB_PASSWORD: ci_test
       DEV_DB_HOST: localhost
     steps:
