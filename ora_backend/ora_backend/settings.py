@@ -218,15 +218,39 @@ if LOG_FILE:
         'encoding': 'utf-8',
     }
 
+_app_handlers = list(_log_handlers)   # console (+ fichier) : sans les alertes mail
+
+# ── Alertes par mail ──────────────────────────────────────────────
+# Toute erreur du site (page en erreur 500, échec d'envoi de mail, tâche
+# de fond qui plante...) envoie un mail à ADMINS, en production seulement
+# (DEBUG=False), avec un plafond anti-avalanche (core/log_handlers.py).
+ADMINS = [('Admin ORA', env('ADMIN_EMAIL', default='ora.adminora@gmail.com'))]
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+EMAIL_SUBJECT_PREFIX = '[OPORA ALERTE] '
+
+_log_handlers['mail_admins'] = {
+    'class': 'core.log_handlers.ThrottledAdminEmailHandler',
+    'level': 'ERROR',
+    'filters': ['require_debug_false'],
+}
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'require_debug_false': {'()': 'django.utils.log.RequireDebugFalse'},
+    },
     'formatters': {
         'simple': {'format': '{asctime} {levelname} {name} : {message}', 'style': '{'},
     },
     'handlers': _log_handlers,
     'loggers': {
-        'api':  {'handlers': list(_log_handlers), 'level': 'INFO', 'propagate': False},
-        'core': {'handlers': list(_log_handlers), 'level': 'INFO', 'propagate': False},
+        'api':  {'handlers': _app_handlers + ['mail_admins'], 'level': 'INFO', 'propagate': False},
+        'core': {'handlers': _app_handlers + ['mail_admins'], 'level': 'INFO', 'propagate': False},
+        # Remplace la config Django par défaut (mail_admins sans plafond)
+        'django': {'handlers': _app_handlers, 'level': 'WARNING', 'propagate': False},
+        'django.request': {'handlers': _app_handlers + ['mail_admins'], 'level': 'ERROR', 'propagate': False},
+        # Erreurs non rattrapées dans les tâches de fond (threads)
+        'ora.threads': {'handlers': _app_handlers + ['mail_admins'], 'level': 'ERROR', 'propagate': False},
     },
 }

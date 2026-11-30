@@ -50,7 +50,7 @@ main() {
 
     echo "→ [7/7] Vérification que le site répond..."
     for i in 1 2 3 4 5 6; do
-        if curl -fsS -o /dev/null "$SITE_URL/api/public/stats/"; then
+        if curl -fsS -o /dev/null "$SITE_URL/api/health/"; then
             echo "✓ Mise à jour terminée — $(date '+%d/%m/%Y %H:%M')"
             exit 0
         fi

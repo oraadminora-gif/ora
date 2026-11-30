@@ -9,6 +9,7 @@ from api.views.viewsets import (
 )
 from api.views.kpis import PoleKPIsView, NationalKPIsView
 from api.views.financements import FinancementsListView
+from api.views.health import HealthView
 
 router = DefaultRouter()
 router.register(r'poles', PoleViewSet, basename='pole')
@@ -39,4 +40,7 @@ urlpatterns = [
     path('ap/',          include('api.views.ap.urls')),
     path('acp/',         include('api.views.acp.urls')),
     path('public/',      include('api.views.public.urls')),
+
+    # Surveillance (UptimeRobot, update.sh)
+    path('health/', HealthView.as_view(), name='health'),
 ]
