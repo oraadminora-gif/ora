@@ -43,6 +43,12 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 5. **Surveillance** : UptimeRobot doit être « Up » ; parcourir les mails
    `[OPORA ALERTE]` reçus sur ora.adminora@gmail.com.
 
+## À faire (relevé lors du bilan du 30/11/2026)
+
+- [ ] Installer les 63 mises à jour du système + redémarrer le serveur
+- [ ] Passer Node.js de 18 (plus maintenu) à 22 LTS sur le serveur
+- [ ] Mettre à jour PostgreSQL du PC (16.8 → 16.15, comme le serveur)
+
 ## Chaque année
 
 - Mettre à jour PostgreSQL sur le PC de développement (même version
