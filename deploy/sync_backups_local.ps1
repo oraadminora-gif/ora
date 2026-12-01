@@ -8,8 +8,9 @@ $ErrorActionPreference = "Stop"
 $RemoteHost = "root@objectifreussirapprentissage.eu"
 $SshKey     = "$env:USERPROFILE\.ssh\id_ed25519"
 $RemotePath = "/var/www/ora/backups/ora_db_*.sql.gz"
-$LocalDir   = "D:\M1_NEXA\ORA_Site\backups"
-$LogFile    = "D:\M1_NEXA\ORA_Site\backups\sync.log"
+# Dossier backups\ à la racine du projet, où qu'il soit installé
+$LocalDir   = Join-Path (Split-Path $PSScriptRoot -Parent) "backups"
+$LogFile    = Join-Path $LocalDir "sync.log"
 $RetentionDays = 60   # garde deux fois plus longtemps qu'en local sur le serveur (30 j)
 
 New-Item -ItemType Directory -Force -Path $LocalDir | Out-Null
