@@ -40,7 +40,8 @@ class EvaluationMentor(models.Model):
         db_table = 'evaluation_mentors'
 
     def __str__(self):
-        return f"Évaluation mentorat #{self.mentorat_id} — note={self.rating}"
+        etat = 'répondue' if self.submitted_at else 'en attente de réponse'
+        return f"Évaluation mentorat #{self.mentorat_id} — {etat}"
 
     @classmethod
     def create_for_mentorat(cls, mentorat):

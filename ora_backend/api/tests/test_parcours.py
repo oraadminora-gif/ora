@@ -263,3 +263,22 @@ def test_pole_vide_peut_etre_supprime():
     assert not Pole.objects.filter(id=vide.id).exists()
     trace = AuditLog.objects.get(action='DELETE', model_name='Pole', object_id=str(vide.id))
     assert trace.pole is None and trace.pole_name == '971'
+
+
+# ─── Suppression d'un mentorat (admin) ──────────────────────────────────────
+
+def test_admin_supprime_mentorat_cloture_avec_evaluation(pole, client):
+    """Régression : la page de confirmation plantait (évaluation liée)."""
+    from django.contrib.auth import get_user_model
+    mentorat = _mentorat_a_cloturer(pole, 'OBJECTIVE_REACHED')
+    mentorat.status = 'CLOSED'
+    mentorat.save()
+    EvaluationMentor.create_for_mentorat(mentorat)
+    admin = get_user_model().objects.create_superuser(email='admin@test.fr', password='x')
+    client.force_login(admin)
+
+    url = f'/shams/core/mentorat/{mentorat.id}/delete/'
+    assert client.get(url).status_code == 200
+    assert client.post(url, {'post': 'yes'}).status_code == 302
+    assert not Mentorat.objects.filter(id=mentorat.id).exists()
+    assert not EvaluationMentor.objects.filter(mentorat_id=mentorat.id).exists()
