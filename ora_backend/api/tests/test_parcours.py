@@ -155,17 +155,22 @@ def test_cloture_puis_evaluation(pole):
     mentorat = _mentorat_a_cloturer(pole, 'OBJECTIVE_REACHED')
 
     r = client_pour(pole['ap'].user).post(
-        f'/api/ap/mentorats/{mentorat.id}/confirmer-cloture/', {'action': 'confirm'}, format='json')
+        f'/api/ap/mentorats/{mentorat.id}/confirmer-cloture/',
+        {'action': 'confirm', 'message': 'Bravo pour ton diplôme !'}, format='json')
     assert r.status_code == 200, r.data
     mentorat.refresh_from_db()
     assert mentorat.status == 'CLOSED'
 
-    # Mail au jeune : lien d'évaluation + information RGPD
+    # Mail au jeune : dates, message de l'animateur, lien d'évaluation, signature du pôle
     mails = attendre_mails(1)
+    corps = mails[0].body
     assert mails[0].to == ['jeune@test.fr']
-    assert '/evaluer-mentor/' in mails[0].body
-    assert 'ora.adminora@gmail.com' in mails[0].body
-    assert 'Pôle ORA 69' in mails[0].body
+    assert f"Bonjour {mentorat.young_request.first_name}\n" in corps
+    assert f"s'est achevé le {mentorat.closed_at.strftime('%d/%m/%Y')}" in corps
+    assert 'Bravo pour ton diplôme !' in corps
+    assert 'au seul responsable du Pôle 69' in corps
+    assert '/evaluer-mentor/' in corps
+    assert corps.rstrip().endswith('Pôle 69\nORA\nobjectifreussirapprentissage.eu')
     mail.outbox.clear()
 
     # Le jeune répond

@@ -760,7 +760,7 @@ def _send_cloture_eval_email(mentorat, message_supplementaire: str = ''):
     request_date = jeune.request_date.strftime('%d/%m/%Y') if jeune.request_date else '—'
 
     complement = (
-        f"\nMessage de ton animateur de Pôle :\n{message_supplementaire}\n"
+        f"Message de ton animateur de Pôle :\n{message_supplementaire}\n"
         if message_supplementaire else ''
     )
 
@@ -769,26 +769,22 @@ def _send_cloture_eval_email(mentorat, message_supplementaire: str = ''):
 
     sujet = "ORA clôture et fin de ton mentorat : ton avis nous intéresse"
     corps = (
-        f"Bonjour {jeune.first_name},\n\n"
-        f"Ton mentor nous a informé que ce mentorat s'est achevé le {closed_date}.\n\n"
-        f"Tu nous avais adressé ta demande pour bénéficier d'un Mentor à travers notre Programme : "
-        f"Objectif Réussir l'Apprentissage le {request_date}.{complement}\n\n"
-        f"Pour améliorer nos services vis-à-vis d'autres jeunes demain, accepterais-tu de répondre "
-        f"à ces 3 questions et exprimer ton point de vue ?\n\n"
-        f"→ Accède à l'évaluation : {eval_link}\n\n"
-        f"Tes réponses et ta vie privée :\n"
-        f"Répondre est facultatif et n'a aucune conséquence sur ton parcours. Tes réponses "
-        f"(notes et commentaire) sont transmises, pour information, à l'Animateur coordonnateur "
-        f"du Pôle ORA {pole_code}, pour une appréciation interne des mentors et l'amélioration "
-        f"du Programme ORA. Ton commentaire n'est jamais communiqué à ton mentor : il peut "
-        f"seulement consulter les notes attribuées. Tes réponses ne sont transmises à aucun tiers.\n"
-        f"Elles sont conservées au maximum 3 ans après la fin de ton mentorat. Tu peux à tout "
-        f"moment demander à y accéder, à les rectifier ou à les supprimer en écrivant à "
-        f"ora.adminora@gmail.com. Tu peux aussi adresser une réclamation à la CNIL (cnil.fr).\n\n"
+        f"Bonjour {jeune.first_name}\n"
+        f"Ton mentor nous a informé que ton mentorat s'est achevé le {closed_date}.\n"
+        f"Tu nous avais adressé ta demande pour bénéficier d'un Mentor à travers notre "
+        f"Programme ORA : Objectif Réussir l'Apprentissage le {request_date}.\n"
+        f"{complement}"
+        f"Pour améliorer nos services vis-à-vis d'autres jeunes demain, accepterais-tu de "
+        f"répondre à ces questions et donner ton point de vue ?\n"
+        f"Ta réponse sera communiquée au seul responsable du Pôle {pole_code} qui ne pourra "
+        f"l'exploiter qu'à des fins statistiques.\n"
+        f"Accède à l'évaluation (en cliquant sur ce lien ou le copier dans ton navigateur) : "
+        f"{eval_link}\n"
         f"Au nom du Programme ORA, merci de ton retour et bonne suite à toi !\n\n"
         f"Cordialement,\n"
-        f"pôle {pole_code}\n"
-        f"OPORA\nobjectifreussirapprentissage.eu"
+        f"Pôle {pole_code}\n"
+        f"ORA\n"
+        f"objectifreussirapprentissage.eu"
     )
 
     try:
