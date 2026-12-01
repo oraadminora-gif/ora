@@ -133,6 +133,17 @@ systemctl enable fail2ban
 systemctl restart fail2ban
 echo "fail2ban configuré (jails : sshd, ora-login, ora-admin-login)."
 
+# SSH : clés uniquement depuis internet (le mot de passe root ne sert plus
+# que dans la console de secours Hetzner). Seulement si une clé est déjà
+# autorisée, pour ne jamais se retrouver enfermé dehors.
+if grep -q '^ssh-' /root/.ssh/authorized_keys 2>/dev/null; then
+    sed -i 's/^\s*#\?\s*PasswordAuthentication\s.*/PasswordAuthentication no/' /etc/ssh/sshd_config
+    sshd -t && systemctl restart ssh
+    echo "SSH : connexion par mot de passe désactivée (clés uniquement)."
+else
+    echo "⚠ SSH : aucune clé dans /root/.ssh/authorized_keys — mot de passe laissé actif."
+fi
+
 echo "=== [11/11] Tâches planifiées (cron) ==="
 chmod +x $PROJECT_DIR/deploy/backup_db.sh
 ( crontab -l 2>/dev/null | grep -v 'deploy/backup_db.sh' | grep -v 'purge_donnees_perimees' | grep -v 'purge_audit_logs' ; \

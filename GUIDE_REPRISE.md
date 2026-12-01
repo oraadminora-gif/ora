@@ -105,7 +105,7 @@ de passe personnel.
 | Accès | Comment le donner | Pourquoi |
 |---|---|---|
 | **GitHub** | Elle crée son compte. Dépôt → Settings → Collaborators → *Add people*. Puis Settings → Environments → `production` → ajouter son compte dans *Required reviewers*. | Modifier le code, valider les mises en ligne |
-| **Serveur (SSH)** | Elle génère sa clé (§ 4) et envoie le fichier `.pub`. L'administrateur actuel l'ajoute sur le serveur : `ssh root@objectifreussirapprentissage.eu "cat >> /root/.ssh/authorized_keys"` en collant la clé. | Bilans, entretien, dépannage |
+| **Serveur (SSH)** | Elle génère sa clé (§ 4) et la dépose sur **son** compte GitHub. On l'autorise ensuite sur le serveur (§ 3 bis) — sans avoir besoin d'un PC déjà autorisé. | Bilans, entretien, dépannage |
 | **Hetzner** (hébergeur) | Console Hetzner → projet → *Security / Members* : l'inviter | Facturation, console de secours si SSH ne répond plus, redémarrage forcé |
 | **Nom de domaine** | Chez le bureau d'enregistrement du domaine *(à renseigner : ……………)* | Renouvellement annuel du domaine — **s'il expire, le site disparaît** |
 | **Brevo** | Paramètres → Utilisateurs → inviter (ou transmettre l'accès au compte) | Quotas, journaux d'envoi des mails |
@@ -115,6 +115,42 @@ de passe personnel.
 
 Pour **retirer** un accès : GitHub → Collaborators → *Remove* ; serveur →
 supprimer la ligne de sa clé dans `/root/.ssh/authorized_keys`.
+
+### 3 bis. Autoriser un PC sur le serveur sans dépendre d'un autre PC
+
+Le serveur n'accepte **que des clés** depuis internet (connexion par mot
+de passe désactivée le 02/12/2026). Les deux seules choses indispensables
+sont donc les comptes **GitHub** et **Hetzner**, accessibles depuis
+n'importe quel navigateur. Protégez-les : double authentification activée
+et **codes de secours imprimés**, rangés avec le mot de passe root.
+
+1. **Sur le PC** : créer la clé (§ 4, étape 2) puis afficher sa partie
+   publique : `Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub`
+2. **Sur GitHub** (compte de la personne) : photo de profil → *Settings* →
+   *SSH and GPG keys* → *New SSH key* → coller la ligne. (Pas dans
+   « Deploy keys » du dépôt.) Vérifier : `https://github.com/<son-compte>.keys`
+   doit afficher la clé.
+3. **Sur le serveur**, par l'un de ces deux moyens :
+   - depuis un PC déjà autorisé : `ssh root@objectifreussirapprentissage.eu`
+   - **sinon**, console de secours Hetzner : console.hetzner.cloud → le
+     serveur → icône `>_` → login `root` + mot de passe root (onglet
+     *Rescue* → *Reset root password* si on ne l'a plus ; à noter hors de
+     GitHub).
+
+   puis taper (remplacer `oraadminora-gif` par le compte GitHub de la personne) :
+   ```bash
+   curl -fsSL github.com/oraadminora-gif.keys >> /root/.ssh/authorized_keys
+   ```
+   Bien mettre **deux** `>` (un seul effacerait les autres accès, dont
+   celui du déploiement) et `-fsSL` avec deux majuscules. Dans la console
+   Hetzner, le copier-coller ne marche pas et `@` (AltGr) ne s'affiche
+   pas : ne pas écrire `https://`, la commande ci-dessus n'en a pas besoin.
+4. **Vérifier** : `tail -n 1 /root/.ssh/authorized_keys` commence par
+   `ssh-ed25519`, puis depuis le PC : `ssh root@objectifreussirapprentissage.eu`
+   (répondre `yes` la première fois).
+
+⚠️ Ne jamais supprimer la ligne `command="bash /var/www/ora/deploy/update.sh"…
+github-actions-deploy-ora` : c'est la clé du déploiement automatique.
 
 ---
 
@@ -128,15 +164,22 @@ Sur un PC Windows :
    ```powershell
    ssh-keygen -t ed25519 -C "prenom.nom"
    ```
-   Appuyer sur Entrée à chaque question. Envoyer à l'administrateur le
-   contenu du fichier `C:\Users\<vous>\.ssh\id_ed25519.pub` (la clé
-   **publique** ; ne jamais donner le fichier sans `.pub`).
+   Appuyer sur Entrée à chaque question. La clé **publique** est le
+   fichier `C:\Users\<vous>\.ssh\id_ed25519.pub` : la déposer sur GitHub
+   puis l'autoriser sur le serveur (§ 3 bis). Ne jamais donner le fichier
+   sans `.pub`.
 3. **Récupérer le projet** :
    ```powershell
    cd D:\
    git clone https://github.com/oraadminora-gif/ora.git ORA_Site
    cd ORA_Site
+   git config --global user.name "Prénom Nom"
+   git config --global user.email "adresse-du-compte-github"
+   git config --global core.autocrlf true
    ```
+   Au premier `git push`, une fenêtre de connexion GitHub s'ouvre (« Sign
+   in with your browser »). Règle avec plusieurs PC : toujours `git pull`
+   avant de commencer, `git push` quand on a fini.
 4. **Tester l'accès au serveur** (une fois la clé ajoutée) :
    ```powershell
    ssh root@objectifreussirapprentissage.eu "bash /var/www/ora/deploy/maintenance.sh"
