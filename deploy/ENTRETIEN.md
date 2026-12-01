@@ -62,3 +62,5 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 - Données perdues ou corrompues : `deploy/restore_db.sh` (voir l'en-tête du script).
 - Revenir à la version précédente du site : annuler le dernier commit
   (`git revert HEAD`), pousser, approuver le déploiement.
+
+- 01/12/2026  : second PC install� (git push ok)
