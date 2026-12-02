@@ -7,7 +7,27 @@ sauvegarder, entretenir et réagir en cas de panne.
 > Aucun mot de passe ne figure ici (le dépôt GitHub est **public**).
 > Les accès se transmettent de personne à personne (voir § 3).
 
-Site : https://objectifreussirapprentissage.eu — dernière mise à jour du guide : 30/11/2026.
+Site : https://objectifreussirapprentissage.eu — dernière mise à jour du guide : 02/12/2026.
+
+## 0. Parcours complet pour une nouvelle personne (dans l'ordre)
+
+| # | Étape | Où | Section |
+|---|---|---|---|
+| 1 | Comprendre le projet | ce guide | § 1 et 2 |
+| 2 | Recevoir ses accès (GitHub, Hetzner, Google, Brevo, UptimeRobot…) | navigateur | § 3 |
+| 3 | Préparer son PC : Git, clé SSH, récupérer le projet | PC | § 4 |
+| 4 | Faire autoriser sa clé sur le serveur (sans dépendre d'un autre PC) | GitHub + console Hetzner | § 3 bis |
+| 5 | *(si elle modifie le code)* Installer le projet pour le tester sur son PC | PC | § 4 bis |
+| 6 | Mettre le site à jour (valider un déploiement) | GitHub | § 5 |
+| 7 | Connaître les sauvegardes et savoir en récupérer une | Drive / serveur | § 6 |
+| 8 | Recevoir les alertes | Gmail, UptimeRobot | § 7 |
+| 9 | Faire l'entretien mensuel | PC → serveur | § 8 |
+| 10 | Savoir réagir à une panne | — | § 9 |
+
+Ce qui est rangé **hors du projet** (enveloppe / gestionnaire de mots de
+passe, jamais sur GitHub) : mot de passe root du serveur, phrase secrète de
+chiffrement des sauvegardes, codes de secours de la double authentification
+(GitHub, Hetzner, Google).
 
 ---
 
@@ -110,7 +130,7 @@ de passe personnel.
 | **Nom de domaine** | Chez le bureau d'enregistrement du domaine *(à renseigner : ……………)* | Renouvellement annuel du domaine — **s'il expire, le site disparaît** |
 | **Brevo** | Paramètres → Utilisateurs → inviter (ou transmettre l'accès au compte) | Quotas, journaux d'envoi des mails |
 | **UptimeRobot** | Transmettre l'accès au compte (l'offre gratuite n'a pas de membres d'équipe), ou ajouter son e-mail comme destinataire des alertes | Être prévenu des pannes |
-| **Gmail ora.adminora** | Transmettre l'accès, ou créer un transfert automatique vers sa boîte | Alertes `[OPORA ALERTE]`, demandes RGPD |
+| **Gmail ora.adminora** | Transmettre l'accès, ou créer un transfert automatique vers sa boîte | Alertes `[OPORA ALERTE]`, demandes RGPD, **Google Drive des sauvegardes chiffrées** (§ 6) |
 | **Fichier de secrets du serveur** | Déjà sur le serveur : `/var/www/ora/.env`. Une copie existe sur le PC : `deploy/.env.production` (jamais sur GitHub). À transmettre **en main propre ou par un canal chiffré**. | Mots de passe base de données, Brevo, clé secrète Django |
 
 Pour **retirer** un accès : GitHub → Collaborators → *Remove* ; serveur →
@@ -159,7 +179,8 @@ github-actions-deploy-ora` : c'est la clé du déploiement automatique.
 Sur un PC Windows :
 
 1. **Installer Git** : https://git-scm.com/download/win (options par défaut).
-   Il fournit aussi « Git Bash », utilisé pour certains scripts.
+   Il fournit aussi « Git Bash », utilisé pour certains scripts et pour
+   déchiffrer une sauvegarde (§ 6). `ssh` est déjà inclus dans Windows.
 2. **Créer sa clé SSH** (dans PowerShell) :
    ```powershell
    ssh-keygen -t ed25519 -C "prenom.nom"
@@ -186,9 +207,55 @@ Sur un PC Windows :
    ```
    À la première connexion, répondre `yes`.
 
-Pour **développer** (modifier le code et le tester sur son PC), il faut en
-plus Python 3.12, Node.js 22 et PostgreSQL 16 : c'est un travail de
-développeur, hors du périmètre de ce guide.
+### 4 bis. Installer le projet pour le modifier et le tester sur son PC
+
+Nécessaire seulement pour **changer le code** (pas pour valider des mises en
+ligne ni faire l'entretien). Compter une heure la première fois.
+
+1. **Installer** (options par défaut) :
+   - **Python 3.12** : https://www.python.org/downloads/ — cocher
+     « *Add python.exe to PATH* » ;
+   - **Node.js 22 LTS** : https://nodejs.org/ ;
+   - **PostgreSQL 16** : https://www.postgresql.org/download/windows/ —
+     noter le mot de passe choisi pour l'utilisateur `postgres`.
+
+   Fermer puis rouvrir PowerShell après les installations.
+2. **Créer la base locale** : ouvrir **pgAdmin** (installé avec
+   PostgreSQL) → *Servers* → *PostgreSQL 16* (mot de passe `postgres`) →
+   clic droit *Databases* → *Create* → *Database…* → nom `ora_db` → *Save*.
+3. **Installer le backend** (PowerShell, dans le dossier du projet) :
+   ```powershell
+   py -3.12 -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r ora_backend\requirements.txt
+   copy ora_backend\.env.example ora_backend\.env
+   notepad ora_backend\.env
+   ```
+   Dans le Bloc-notes : mettre le mot de passe `postgres` dans
+   `DEV_DB_PASSWORD`, une longue suite de caractères au hasard dans
+   `DEV_SECRET_KEY`, enregistrer. (Ce fichier `.env` reste sur le PC : il
+   n'est jamais envoyé sur GitHub.)
+4. **Préparer la base et créer son compte d'administration** :
+   ```powershell
+   cd ora_backend
+   ..\.venv\Scripts\python.exe manage.py migrate
+   ..\.venv\Scripts\python.exe manage.py createsuperuser
+   ```
+5. **Lancer le site en local** — deux fenêtres PowerShell :
+   - fenêtre A (backend) : dans `ora_backend`,
+     `..\.venv\Scripts\python.exe manage.py runserver`
+   - fenêtre B (frontend) : dans `frontend_ora`, `npm install` (la
+     première fois) puis `npm run dev`
+
+   Ouvrir http://localhost:5173 (le site) ou http://localhost:8000/shams/
+   (l'administration). Les mails ne partent pas : ils s'affichent dans la
+   fenêtre A.
+6. **Avant d'envoyer une modification**, lancer les tests (dans
+   `ora_backend`) : `..\.venv\Scripts\python.exe -m pytest -q` — tout doit
+   être vert. GitHub les relance de toute façon avant chaque mise en ligne.
+
+La base locale est vide au départ (on y crée ses propres données d'essai).
+Ne pas y charger les vraies données du site : elles contiennent des
+informations personnelles.
 
 ---
 
@@ -200,7 +267,7 @@ mise en ligne.
 1. La modification est envoyée sur GitHub (`git push`), par un développeur
    ou par Claude.
 2. GitHub lance les **vérifications** (2 à 3 minutes) : le serveur démarre,
-   les 28 tests passent, les pages se construisent.
+   les tests automatiques (une trentaine) passent, les pages se construisent.
    - En cas d'échec : mail de GitHub, **rien n'est mis en ligne**. Le détail
      s'affiche en haut de la page du workflow.
 3. Un mail « *production is waiting for your review* » arrive.
