@@ -48,6 +48,7 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 - [x] Installer les 63 mises à jour du système + redémarrer le serveur (fait le 30/11/2026)
 - [x] Passer Node.js de 18 (plus maintenu) à 22 LTS sur le serveur (fait le 30/11/2026)
 - [ ] Mettre à jour PostgreSQL du PC (16.8 → 16.15, comme le serveur)
+- [x] Installer les 23 mises à jour du système (fait le 02/12/2026)
 
 ## Chaque année
 
@@ -63,4 +64,13 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 - Revenir à la version précédente du site : annuler le dernier commit
   (`git revert HEAD`), pousser, approuver le déploiement.
 
-- 01/12/2026  : second PC install� (git push ok)
+
+## Journal
+
+- 01/12/2026 : second PC installé (git push OK).
+- 02/12/2026 : accès au serveur sans dépendre d'un PC (clés publiées sur
+  GitHub, console de secours Hetzner) ; connexion SSH par mot de passe
+  désactivée.
+- 02/12/2026 : copie chiffrée chaque nuit des sauvegardes et du fichier de
+  secrets vers Google Drive (`deploy/backup_offsite.sh`) ; bilan « Tout est
+  en ordre ».
