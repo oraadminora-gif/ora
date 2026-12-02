@@ -44,6 +44,14 @@ main() {
         if gzip -t "$derniere" 2>/dev/null; then ok "dernière archive intègre"; else alerte "dernière archive corrompue"; fi
     fi
     crontab -l 2>/dev/null | grep -q backup_db.sh && ok "sauvegarde nocturne programmée" || alerte "sauvegarde nocturne absente du cron"
+    temoin="$PROJECT_DIR/backups/.copie_drive_ok"
+    if [ -e "$temoin" ]; then
+        age_gd=$(( ( $(date +%s) - $(stat -c %Y "$temoin") ) / 3600 ))
+        if [ "$age_gd" -le 26 ]; then ok "copie chiffrée sur Google Drive il y a ${age_gd} h"; else alerte "dernière copie sur Google Drive il y a ${age_gd} h (voir /var/log/ora/backup.log)"; fi
+    else
+        alerte "aucune copie sur Google Drive n'a encore réussi (GUIDE_REPRISE.md § 6)"
+    fi
+    crontab -l 2>/dev/null | grep -q backup_offsite.sh && ok "copie Google Drive programmée" || alerte "copie Google Drive absente du cron"
     crontab -l 2>/dev/null | grep -q purge_donnees_perimees && ok "purge RGPD mensuelle programmée" || alerte "purge RGPD absente du cron"
     crontab -l 2>/dev/null | grep -q purge_audit_logs && ok "purge du journal d'audit programmée" || alerte "purge du journal d'audit absente du cron"
 

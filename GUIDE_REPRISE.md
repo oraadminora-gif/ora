@@ -232,13 +232,73 @@ ssh root@objectifreussirapprentissage.eu "bash /var/www/ora/deploy/update.sh"
 |---|---|---|---|
 | Sauvegarde complète de la base | Chaque nuit à 2h00 | Serveur : `/var/www/ora/backups/` | 30 jours |
 | Sauvegarde avant mise à jour | À chaque déploiement | Même dossier | 30 jours |
-| Copie sur le PC | Planificateur de tâches Windows (quand le PC est allumé) | PC : `D:\M1_NEXA\ORA_Site\backups\` | 60 jours |
+| **Copie chiffrée hors du serveur** | Chaque nuit à 2h30 (`deploy/backup_offsite.sh`) | Google Drive de ora.adminora@gmail.com, dossier `ORA_sauvegardes` | 90 jours |
+| Copie sur le PC (bonus) | Planificateur de tâches Windows (quand le PC est allumé) | PC : `D:\M1_NEXA\ORA_Site\backups\` | 60 jours |
 
 Les fichiers s'appellent `ora_db_AAAA-MM-JJ_HHhMM.sql.gz` (date et heure).
+Sur le Drive, ils finissent par `.gpg` : ils sont **chiffrés**, illisibles
+sans la **phrase secrète de chiffrement**. Le Drive contient aussi
+`secrets_serveur.env.gpg`, copie chiffrée du fichier de secrets du serveur
+(indispensable pour reconstruire un serveur).
 
-### Rapatrier les sauvegardes à la main
+> 🔑 **La phrase secrète de chiffrement** est sur le serveur
+> (`/root/.ora_backup_passphrase`) et **doit aussi être notée dans
+> l'enveloppe** avec le mot de passe root et les codes de secours. Sans
+> elle, les copies du Drive sont inutilisables si le serveur disparaît.
 
-Si le PC est resté éteint longtemps :
+En cas d'échec de la copie, un mail `[OPORA ALERTE]` est envoyé et le bilan
+mensuel (`maintenance.sh`) le signale.
+
+### Mettre en place la copie Google Drive (une seule fois)
+
+Depuis **n'importe quel PC** autorisé sur le serveur (§ 3 bis) :
+
+1. Se connecter : `ssh root@objectifreussirapprentissage.eu`
+2. Installer l'outil d'envoi et créer la phrase secrète :
+   ```bash
+   apt install -y rclone gnupg
+   openssl rand -hex 16 > /root/.ora_backup_passphrase && chmod 600 /root/.ora_backup_passphrase
+   cat /root/.ora_backup_passphrase
+   ```
+   Recopier la phrase affichée (32 caractères) dans l'enveloppe et dans un
+   gestionnaire de mots de passe. **Jamais dans GitHub.**
+3. Relier le serveur au Google Drive : `rclone config`, puis répondre :
+   `n` (nouveau) → nom `gdrive` → type `drive` → *client_id* et
+   *client_secret* : Entrée → *scope* : `drive.file` → *service_account_file* :
+   Entrée → *advanced config* : `n` → *auto config / web browser* : **`n`**.
+   rclone affiche une commande `rclone authorize "drive" "…"`.
+4. **Sur le PC** (PowerShell) : `winget install Rclone.Rclone`, fermer et
+   rouvrir PowerShell, coller la commande `rclone authorize …`. Le
+   navigateur s'ouvre : se connecter avec **ora.adminora@gmail.com** et
+   autoriser. Copier le long texte affiché (`{"access_token"…}`) et le coller
+   dans le terminal du serveur (*config_token*).
+   Puis : *Shared Drive* : `n` → *Keep this remote* : `y` → `q`.
+5. Programmer et tester :
+   ```bash
+   (crontab -l; echo "30 2 * * * bash /var/www/ora/deploy/backup_offsite.sh") | crontab -
+   bash /var/www/ora/deploy/backup_offsite.sh && tail -n 1 /var/log/ora/backup.log
+   ```
+   Doit afficher `Google Drive : OK — N copie(s)…` ; le dossier
+   `ORA_sauvegardes` apparaît sur drive.google.com.
+
+**Si l'accès Google expire** (mail d'alerte « accès Google expiré ») :
+sur le serveur, `rclone config reconnect gdrive:` puis refaire l'étape 4.
+
+### Récupérer une sauvegarde depuis Google Drive (sur n'importe quel PC)
+
+1. Sur drive.google.com (compte ora.adminora), dossier `ORA_sauvegardes` :
+   télécharger le fichier `ora_db_….sql.gz.gpg` voulu.
+2. Dans **Git Bash**, dans le dossier de téléchargement :
+   ```bash
+   gpg --pinentry-mode loopback -d ora_db_AAAA-MM-JJ_HHhMM.sql.gz.gpg > ora_db_AAAA-MM-JJ_HHhMM.sql.gz
+   ```
+   Taper la phrase secrète de chiffrement. On obtient la sauvegarde normale
+   (`.sql.gz`), utilisable comme les autres. Même chose pour
+   `secrets_serveur.env.gpg` → `gpg --pinentry-mode loopback -d secrets_serveur.env.gpg > .env`.
+
+### Rapatrier les sauvegardes sur le PC à la main
+
+Si le PC est resté éteint longtemps (facultatif depuis la copie Google Drive) :
 ```powershell
 powershell -ExecutionPolicy Bypass -File deploy\sync_backups_local.ps1
 ```
@@ -274,8 +334,9 @@ ce qui a été saisi après la sauvegarde choisie sera perdu.**
    redémarre et vérifie que le site répond.
 
 Si le serveur entier est perdu : en recréer un chez Hetzner et suivre
-`deploy/setup_vps.sh` (en-tête du script), puis restaurer avec une
-sauvegarde du PC (la copier d'abord sur le nouveau serveur avec `scp`).
+`deploy/setup_vps.sh` (en-tête du script), avec le fichier de secrets
+récupéré du Drive, puis restaurer avec une sauvegarde du Drive (déchiffrée)
+ou du PC (la copier d'abord sur le nouveau serveur avec `scp`).
 C'est une opération pour un développeur.
 
 ---
