@@ -41,29 +41,42 @@ chiffrement des sauvegardes, codes de secours de la double authentification
 - **Versions maintenues longtemps** : Django 5.2 LTS (sécurité assurée
   jusqu'en avril 2028), Ubuntu 24.04 LTS (2029), Python 3.12 (2028),
   PostgreSQL 16 (2028), Node.js 22 (2027).
-- **Données protégées** : sauvegarde chaque nuit, sauvegarde avant chaque
-  mise à jour, copie sur un PC, restauration testée et documentée, purge
-  RGPD automatique, journal d'audit (qui a fait quoi).
-- **Mises en ligne contrôlées** : 28 tests automatiques tournent avant chaque
-  mise en ligne ; un test en échec bloque tout. Une personne valide d'un clic.
-- **Surveillance** : un mail arrive en cas d'erreur sur le site, et
-  UptimeRobot prévient en moins de 5 minutes si le site est hors ligne.
-- **Serveur sain** (bilan du 30/11/2026) : à jour, disque à 19 %, sécurisé
-  (pare-feu, blocage automatique des attaques, certificat HTTPS automatique).
+- **Données protégées** : sauvegarde chaque nuit et avant chaque mise à
+  jour ; **copie chiffrée chaque nuit sur Google Drive** (90 jours, avec le
+  fichier de secrets du serveur), donc hors du serveur et sans dépendre
+  d'aucun PC ; récupération depuis le Drive **testée le 03/12/2026** sur un
+  second PC ; purge RGPD automatique ; journal d'audit (qui a fait quoi).
+- **Aucun PC indispensable** : le code s'envoie et se déploie depuis
+  n'importe quel PC (deux sont installés) ; l'accès au serveur peut être
+  rouvert depuis un simple navigateur (GitHub + console Hetzner, § 3 bis).
+- **Mises en ligne contrôlées** : une trentaine de tests automatiques
+  tournent avant chaque mise en ligne ; un test en échec bloque tout. Une
+  personne valide d'un clic.
+- **Surveillance** : un mail arrive en cas d'erreur sur le site ou d'échec
+  de la copie Google Drive, et UptimeRobot prévient en moins de 5 minutes
+  si le site est hors ligne.
+- **Serveur sain** (bilan du 02/12/2026) : à jour, sécurisé (pare-feu,
+  blocage automatique des attaques, connexion par clés uniquement,
+  certificat HTTPS automatique).
 
 ### Ce qui reste fragile
 
-1. **Une seule personne, un seul serveur.**
-   - Tout le savoir-faire et les accès reposent sur une personne : ce guide
-     et la transmission des accès (§ 3) servent à réduire ce risque.
-   - Hors du serveur, les sauvegardes n'existent que sur **un seul PC**. Si
-     ce PC et le serveur étaient perdus en même temps, les données le
-     seraient aussi. → Copier de temps en temps le dossier `backups/` sur un
-     second support (disque externe, cloud privé).
-   - La procédure de restauration a été testée sur PC, **pas encore sur un
-     vrai serveur** de secours.
-2. **Les tests ne couvrent qu'une partie du site.**
-   - Les 28 tests vérifient les parcours principaux côté serveur (demande
+1. **Tout repose sur trois comptes en ligne et une enveloppe.**
+   - Les comptes **GitHub**, **Hetzner** et **Google** (ora.adminora) sont
+     désormais les clés de tout : les perdre, c'est perdre le code, le
+     serveur ou les sauvegardes. → Double authentification activée et
+     codes de secours imprimés *(à faire)*.
+   - La **phrase secrète de chiffrement** : sans elle, les copies du Drive
+     sont illisibles si le serveur disparaît. → Notée dans l'enveloppe avec
+     le mot de passe root et les codes de secours *(à vérifier)*.
+2. **Peu de personnes connaissent le site.**
+   - Le savoir-faire repose encore sur une ou deux personnes : ce guide et
+     la transmission des accès (§ 3) servent à réduire ce risque.
+   - La reconstruction complète d'un **serveur neuf** (serveur perdu)
+     n'a jamais été pratiquée : elle est documentée, mais reste un travail
+     de développeur.
+3. **Les tests ne couvrent qu'une partie du site.**
+   - Les tests vérifient les parcours principaux côté serveur (demande
      d'un jeune, affectation, acceptation, clôture, évaluation, mails, droits).
      Les pages elles-mêmes (affichage, boutons) ne sont pas testées
      automatiquement.
@@ -79,6 +92,12 @@ chiffrement des sauvegardes, codes de secours de la double authentification
   non exploitable ici (le site écrit des fichiers Excel, il n'en lit jamais).
 - **Avant avril 2028** : passer à la version LTS suivante de Django
   (quelques jours de travail pour un développeur).
+- **Nom de domaine** : bureau d'enregistrement et date de renouvellement à
+  noter (§ 3) ; activer le renouvellement automatique — s'il expire, le
+  site disparaît.
+- **Accès Google de la copie Drive** : il peut expirer (changement de mot
+  de passe Google, accès retiré). Un mail d'alerte le signale ; la remise
+  en route prend 5 minutes (§ 6).
 
 ---
 
