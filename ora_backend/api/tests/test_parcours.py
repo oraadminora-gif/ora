@@ -5,6 +5,7 @@ Les mails partent dans des tâches de fond (threads) qui lisent la base :
 ces tests utilisent donc de vraies transactions (transaction=True) et
 attendent l'arrivée des mails dans mail.outbox.
 """
+import threading
 import time
 from unittest.mock import patch
 
@@ -26,6 +27,9 @@ def attendre_mails(n, timeout=10):
     fin = time.time() + timeout
     while len(mail.outbox) < n and time.time() < fin:
         time.sleep(0.05)
+    alertes = [m for m in mail.outbox if m.subject.startswith('[OPORA ALERTE]')]
+    assert not alertes, "Erreur interne pendant le test :\n" + "\n".join(
+        f"{m.subject}\n{m.body[:1500]}" for m in alertes)
     return list(mail.outbox)
 
 
@@ -42,6 +46,21 @@ def pas_de_geocodage():
     with patch('api.views.public.young_request.geocode_commune', return_value=None), \
          patch('api.views.pole.requests.geocode_commune', return_value=None):
         yield
+
+
+@pytest.fixture(autouse=True)
+def attendre_taches_de_fond():
+    """
+    Chaque test attend la fin de ses propres tâches de fond (mails,
+    géocodage) avant de se terminer. Sinon, sur une machine lente (GitHub),
+    une tâche en retard tourne pendant le test suivant, après le vidage de
+    la base : elle échoue, et le mail d'alerte qui en résulte se retrouve
+    dans la boîte du test suivant.
+    """
+    avant = set(threading.enumerate())
+    yield
+    for t in set(threading.enumerate()) - avant:
+        t.join(timeout=15)
 
 
 @pytest.fixture
