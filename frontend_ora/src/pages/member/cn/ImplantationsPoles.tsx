@@ -1,19 +1,17 @@
 // src/pages/member/cn/ImplantationsPoles.tsx
-import { geoConicConformal } from 'd3-geo';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   ComposableMap,
   createCoordinates,
   Geographies,
   Geography,
-  Marker,
 } from '@vnedyalk0v/react19-simple-maps';
 import { useReactToPrint } from 'react-to-print';
 import api from '../../../services/api';
 import {
   Loader2, AlertCircle, MapPin, Users, HandHeart,
   Clock, Mail, Phone, X, Building2, ChevronRight, Download,
-  ChevronDown, Archive,
+  ChevronDown,
 } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────
@@ -65,15 +63,6 @@ const ETATS: Record<string, {
   '':          { label: 'Non défini',  fill: '#e2e8f0', fillHover: '#cbd5e1', stroke: '#94a3b8', badge: 'bg-slate-100 text-slate-600 border-slate-300',       dot: 'bg-slate-400'   },
 };
 
-const ETAT_HEX: Record<string, string> = {
-  a_letude:    '#0284c7',
-  demarre:     '#16a34a',
-  fragile:     '#d97706',
-  experimente: '#7c3aed',
-  arrete:      '#dc2626',
-  '':          '#94a3b8',
-};
-
 const NO_POLE = { fill: '#e2e8f0', fillHover: '#cbd5e1', stroke: '#94a3b8' };
 
 const PRINT_BASE = `
@@ -85,100 +74,6 @@ const PRINT_BASE = `
 `;
 
 let _geoCache: unknown = null;
-
-// ─────────────────────────────────────────────────────────────
-// PLACEMENT DE LABELS SANS CHEVAUCHEMENT
-// Projection exacte via d3-geo (identique à react-simple-maps)
-// canvas 800 × 520, center (2.5, 46.5), scale 2800
-// ─────────────────────────────────────────────────────────────
-type Box    = [number, number, number, number]; // x, y, w, h
-type Anchor = 'start' | 'end' | 'middle';
-interface LabelPlacement { dx: number; dy: number; anchor: Anchor }
-
-// Même projection que ComposableMap dans VillesMapCard
-const _proj = geoConicConformal()
-  .center([2.5, 46.5])
-  .scale(2800)
-  .translate([400, 260]);   // moitié de 800 × 520
-
-function svgXY(lon: number, lat: number): [number, number] {
-  return (_proj([lon, lat]) ?? [400, 260]) as [number, number];
-}
-
-const MR = 5;   // rayon marqueur
-const MG = 4;   // gap entre marqueur et label
-const CW = 6.0; // largeur approx par caractère (8.5px bold)
-const LH = 11;  // hauteur ligne
-
-function boxOverlap(a: Box, b: Box, pad = 2): boolean {
-  return a[0] < b[0]+b[2]+pad && a[0]+a[2]+pad > b[0] &&
-         a[1] < b[1]+b[3]+pad && a[1]+a[3]+pad > b[1];
-}
-
-function computePlacements(
-  markers: Array<{ name: string; lon: number; lat: number; mentors: number }>
-): LabelPlacement[] {
-  // Priorité : pôles les plus actifs en premier (meilleures positions réservées)
-  const order = markers
-    .map((_, i) => i)
-    .sort((a, b) => markers[b].mentors - markers[a].mentors);
-
-  const occupied: Box[] = [];
-  const results: LabelPlacement[] = new Array(markers.length);
-
-  for (const i of order) {
-    const m = markers[i];
-    const [cx, cy] = svgXY(m.lon, m.lat);
-    const w = m.name.length * CW + 6;
-
-    // Réserver zone du marqueur
-    occupied.push([cx - MR - 3, cy - MR - 3, (MR + 3) * 2, (MR + 3) * 2]);
-
-    // 40 candidats : 8 directions × 5 distances croissantes
-    type Cand = { dx: number; dy: number; anchor: Anchor; b: Box };
-    let found: Cand | null = null;
-
-    outer: for (const d of [10, 16, 23, 32, 44]) {
-      const h = Math.round(d * 0.7); // composante diagonale
-
-      const cands: Cand[] = [
-        // droite
-        { dx: d,    dy:  3,       anchor: 'start',  b: [cx+d,      cy+3-LH,    w, LH] },
-        // gauche
-        { dx: -d,   dy:  3,       anchor: 'end',    b: [cx-d-w,    cy+3-LH,    w, LH] },
-        // dessus
-        { dx:  0,   dy: -d,       anchor: 'middle', b: [cx-w/2,    cy-d-LH,    w, LH] },
-        // dessous
-        { dx:  0,   dy:  d+LH-2,  anchor: 'middle', b: [cx-w/2,    cy+d-2,     w, LH] },
-        // diagonal droite-dessus
-        { dx:  h,   dy: -(h+LH-3),anchor: 'start',  b: [cx+h,      cy-h-LH,    w, LH] },
-        // diagonal droite-dessous
-        { dx:  h,   dy:  h+LH-3,  anchor: 'start',  b: [cx+h,      cy+h,       w, LH] },
-        // diagonal gauche-dessus
-        { dx: -h,   dy: -(h+LH-3),anchor: 'end',    b: [cx-h-w,    cy-h-LH,    w, LH] },
-        // diagonal gauche-dessous
-        { dx: -h,   dy:  h+LH-3,  anchor: 'end',    b: [cx-h-w,    cy+h,       w, LH] },
-      ];
-
-      for (const c of cands) {
-        if (!occupied.some(ob => boxOverlap(c.b, ob))) {
-          found = c;
-          occupied.push(c.b);
-          break outer;
-        }
-      }
-    }
-
-    // Fallback : droite à d=10, on place quand même
-    if (!found) {
-      found = { dx: 10, dy: 3, anchor: 'start', b: [cx+10, cy+3-LH, w, LH] };
-      occupied.push(found.b);
-    }
-
-    results[i] = { dx: found.dx, dy: found.dy, anchor: found.anchor };
-  }
-  return results;
-}
 
 // ─────────────────────────────────────────────────────────────
 // TOOLTIP
@@ -323,226 +218,6 @@ function PoleListItem({ pole, selected, onClick }: {
       </div>
       <ChevronRight className={`w-3.5 h-3.5 shrink-0 mt-0.5 transition-colors ${selected ? 'text-violet-500' : 'text-slate-200'}`} />
     </button>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────
-// CARTE POLITIQUE DES VILLES
-// ─────────────────────────────────────────────────────────────
-interface CityTip {
-  x: number; y: number;
-  name: string; poleName: string; etat: string;
-  mentors: number; mentorats: number;
-}
-
-function VillesMapCard({ poles, geoData }: { poles: PoleData[]; geoData: unknown }) {
-  const [cityTip, setCityTip] = useState<CityTip | null>(null);
-
-  // Stats globales (overlay)
-  const totalMentors  = poles.reduce((s, p) => s + p.mentors_count, 0);
-  const totalClotures = poles.reduce((s, p) => s + p.mentorats_clotures, 0);
-  const totalActifs   = poles.reduce((s, p) => s + p.mentorats_actifs, 0);
-
-  // Départements couverts (fond blanc vs grille)
-  const coveredDeptCodes = useMemo(() =>
-    new Set(poles.flatMap(p => p.departments.map(d => d.code))),
-  [poles]);
-
-  // Marqueurs géocodés
-  const markers = useMemo(() =>
-    poles.flatMap(p =>
-      p.villes
-        .filter(v => v.lat !== null && v.lon !== null)
-        .map(v => ({
-          name:      v.name,
-          lon:       v.lon!,
-          lat:       v.lat!,
-          color:     ETAT_HEX[p.etat_activite] ?? ETAT_HEX[''],
-          etat:      p.etat_activite,
-          poleName:  p.name,
-          mentors:   p.mentors_count,
-          mentorats: p.mentorats_actifs,
-        }))
-    ),
-  [poles]);
-
-  // Placement sans chevauchement
-  const placements = useMemo(() => computePlacements(markers), [markers]);
-
-  // Villes non géocodées + pôles sans villes
-  const ungeocodedVilles = useMemo(() =>
-    poles.flatMap(p => p.villes.filter(v => v.lat === null).map(v => ({ name: v.name, poleName: p.name }))),
-  [poles]);
-  const noVillesPoles = useMemo(() => poles.filter(p => p.villes.length === 0), [poles]);
-
-  const totalVilles = markers.length + ungeocodedVilles.length;
-
-  return (
-    <div className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
-
-      {/* Header */}
-      <div className="px-5 py-4 border-b border-slate-50">
-        <h2 className="text-base font-bold text-slate-900">Présence territoriale — Villes</h2>
-        <p className="text-[11px] text-slate-400 mt-0.5">
-          {totalVilles} ville{totalVilles !== 1 ? 's' : ''} · {poles.filter(p => p.villes.length > 0).length} pôle{poles.filter(p => p.villes.length > 0).length !== 1 ? 's' : ''} actifs
-        </p>
-      </div>
-
-      {/* Carte */}
-      <div className="relative">
-        <ComposableMap
-          projection="geoConicConformal"
-          projectionConfig={{ center: createCoordinates(2.5, 46.5), scale: 2800 }}
-          width={800}
-          height={520}
-          className="w-full"
-          style={{ display: 'block' }}
-        >
-          <defs>
-            {/* Motif grille pour zones sans implantation */}
-            <pattern id="ville-dot-grid" x="0" y="0" width="7" height="7" patternUnits="userSpaceOnUse">
-              <circle cx="3.5" cy="3.5" r="0.85" fill="#cbd5e1" />
-            </pattern>
-          </defs>
-
-          {/* Fond — blanc si couvert, grille sinon */}
-          {geoData && (
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            <Geographies geography={geoData as any}>
-              {({ geographies }) =>
-                geographies.map((geo, i) => {
-                  const deptCode = (geo.properties?.code as string | undefined) ?? String(i);
-                  const covered  = coveredDeptCodes.has(deptCode);
-                  return (
-                    <Geography
-                      key={i}
-                      geography={geo}
-                      fill={covered ? '#ffffff' : 'url(#ville-dot-grid)'}
-                      stroke={covered ? '#d1d5db' : '#e2e8f0'}
-                      strokeWidth={0.6}
-                      style={{
-                        default: { outline: 'none' },
-                        hover:   { outline: 'none', fill: covered ? '#f8fafc' : 'url(#ville-dot-grid)' },
-                        pressed: { outline: 'none' },
-                      }}
-                    />
-                  );
-                })
-              }
-            </Geographies>
-          )}
-
-          {/* Marqueurs avec labels placés sans chevauchement */}
-          {markers.map((city, i) => {
-            const lp = placements[i] ?? { dx: MR + MG, dy: 4, anchor: 'start' as Anchor };
-            return (
-              <Marker
-                key={i}
-                coordinates={createCoordinates(city.lon, city.lat)}
-                onMouseEnter={(e: React.MouseEvent) => setCityTip({
-                  x: e.clientX, y: e.clientY,
-                  name: city.name, poleName: city.poleName,
-                  etat: city.etat, mentors: city.mentors, mentorats: city.mentorats,
-                })}
-                onMouseLeave={() => setCityTip(null)}
-              >
-                <circle r={9}  fill={city.color} fillOpacity={0.12} />
-                <circle r={MR} fill={city.color} stroke="white" strokeWidth={1.5} />
-                <text
-                  x={lp.dx}
-                  y={lp.dy}
-                  textAnchor={lp.anchor}
-                  style={{
-                    fontSize: '8.5px',
-                    fontWeight: 700,
-                    fontFamily: 'system-ui, -apple-system, sans-serif',
-                    fill: '#0f172a',
-                    pointerEvents: 'none',
-                    userSelect: 'none',
-                  }}
-                >
-                  {city.name}
-                </text>
-              </Marker>
-            );
-          })}
-        </ComposableMap>
-
-        {/* ── Overlay stats (bas gauche) ── */}
-        <div className="absolute bottom-3 left-3 z-10 bg-white/92 backdrop-blur-sm rounded-xl border border-slate-200 shadow-sm px-3 py-3">
-          <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-2">
-            Statistiques
-          </p>
-          <div className="space-y-1.5">
-            {[
-              { icon: <Users className="w-3.5 h-3.5 text-violet-500" />,   value: totalMentors,  label: 'mentors'   },
-              { icon: <Archive className="w-3.5 h-3.5 text-emerald-500" />, value: totalClotures, label: 'mentorats clôturés' },
-              { icon: <HandHeart className="w-3.5 h-3.5 text-sky-500" />,   value: totalActifs,   label: 'mentorats actifs'  },
-            ].map(s => (
-              <div key={s.label} className="flex items-center gap-2 text-xs">
-                {s.icon}
-                <span className="font-black text-slate-800 tabular-nums w-7 text-right">{s.value}</span>
-                <span className="text-slate-500">{s.label}</span>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Tooltip ville */}
-        {cityTip && (
-          <div
-            className="no-print fixed z-50 bg-white rounded-xl shadow-xl border border-slate-200 p-3 pointer-events-none min-w-[180px]"
-            style={{ left: cityTip.x + 14, top: cityTip.y - 10, transform: 'translateY(-100%)' }}
-          >
-            <div className="flex items-center gap-2 mb-1.5">
-              <span className="w-2 h-2 rounded-full shrink-0" style={{ background: ETAT_HEX[cityTip.etat] ?? ETAT_HEX[''] }} />
-              <p className="font-bold text-slate-900 text-sm">{cityTip.name}</p>
-            </div>
-            <p className="text-[10px] text-slate-500 mb-2">{cityTip.poleName}</p>
-            <div className="grid grid-cols-2 gap-1 text-[10px]">
-              <div className="text-slate-500"><span className="font-bold text-slate-800">{cityTip.mentors}</span> mentors</div>
-              <div className="text-slate-500"><span className="font-bold text-slate-800">{cityTip.mentorats}</span> actifs</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Villes non géocodées + pôles sans villes */}
-      {(ungeocodedVilles.length > 0 || noVillesPoles.length > 0) && (
-        <div className="px-5 pb-5 pt-4 border-t border-slate-100 space-y-3">
-          {ungeocodedVilles.length > 0 && (
-            <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
-                Villes non localisées ({ungeocodedVilles.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {ungeocodedVilles.map((v, i) => (
-                  <span key={i} title={v.poleName}
-                    className="text-xs px-2.5 py-1 bg-slate-50 border border-slate-200 text-slate-600 rounded-lg font-medium">
-                    {v.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {noVillesPoles.length > 0 && (
-            <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
-                Pôles sans villes renseignées ({noVillesPoles.length})
-              </p>
-              <div className="flex flex-wrap gap-1.5">
-                {noVillesPoles.map(p => (
-                  <span key={p.id}
-                    className="text-xs px-2.5 py-1 bg-slate-50 border border-dashed border-slate-200 text-slate-400 rounded-lg font-medium">
-                    {p.name}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
   );
 }
 
@@ -736,7 +411,7 @@ export function ImplantationsPoles() {
             width={800} height={580}
             className="w-full" style={{ display: 'block' }}
           >
-            {geoData && (
+            {geoData != null && (
               // eslint-disable-next-line @typescript-eslint/no-explicit-any
               <Geographies geography={geoData as any}>
                 {({ geographies }) =>
@@ -788,7 +463,7 @@ export function ImplantationsPoles() {
                   ? <div className="py-12 text-center text-slate-400"><p className="text-sm">Aucun pôle dans cet état</p></div>
                   : filteredPoles.map(pole => (
                       <PoleListItem key={pole.id} pole={pole}
-                        selected={selectedPole?.id === pole.id}
+                        selected={false}
                         onClick={() => setSelectedPole(prev => prev?.id === pole.id ? null : pole)} />
                     ))
                 }

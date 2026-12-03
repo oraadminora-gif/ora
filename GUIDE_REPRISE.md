@@ -80,9 +80,9 @@ chiffrement des sauvegardes, codes de secours de la double authentification
      d'un jeune, affectation, acceptation, clôture, évaluation, mails, droits).
      Les pages elles-mêmes (affichage, boutons) ne sont pas testées
      automatiquement.
-   - 54 avertissements de typage existent dans le code des pages. Ils
-     n'empêchent pas le site de fonctionner, mais certains peuvent cacher
-     de petits bugs d'affichage.
+   - Le code des pages est en revanche **vérifié automatiquement** (types) :
+     les 54 avertissements ont été corrigés le 03/12/2026, et GitHub bloque
+     désormais toute mise en ligne qui en réintroduirait.
 
 ### Points de vigilance (moins urgents)
 

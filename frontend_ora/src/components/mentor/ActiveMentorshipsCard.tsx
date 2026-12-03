@@ -145,7 +145,7 @@ function MentoratCard({ mentorat, onSuivi }: { mentorat: MentoratActif; onSuivi:
   );
 }
 
-export function ActiveMentorshipsCard({ mentorats, mentorName, onClosed }: Props) {
+export function ActiveMentorshipsCard({ mentorats, onClosed }: Props) {
   const [openId, setOpenId] = useState<number | null>(null);
   const openMentorat = openId !== null ? mentorats.find(m => m.id === openId) ?? null : null;
 

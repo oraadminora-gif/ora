@@ -1,10 +1,6 @@
 // src/components/ap/APSuiviMentoratModal.tsx
 import { useState, useEffect } from 'react';
-import {
-  X, Loader2, Save, Lock, Mail, Phone, MapPin,
-  GraduationCap, Building2, User, Calendar, AlertCircle, CheckCircle,
-  Bell,
-} from 'lucide-react';
+import { X, Loader2, Save, Lock, Mail, Phone, MapPin, GraduationCap, User, Calendar, AlertCircle, CheckCircle, Bell } from 'lucide-react';
 import api from '../../services/api';
 import { sanitizePhoneInput } from '../../utils/phone';
 
@@ -59,7 +55,7 @@ interface SuiviDetail {
     commune: string; code_postal: string; city: string;
     diplome_prepare: string; diplome_label: string;
     situation: string; situation_label: string;
-    nom_etablissement: string; date_previsionnelle: string;
+    etablissement_id: number | null; nom_etablissement: string; date_previsionnelle: string;
     needs_description: string;
     request_date: string;
   } | null;

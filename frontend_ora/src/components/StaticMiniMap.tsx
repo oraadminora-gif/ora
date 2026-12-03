@@ -86,7 +86,7 @@ export function StaticMiniMap() {
         height={460}
         style={{ display: 'block', background: 'transparent' }}
       >
-        {geoData && (
+        {geoData != null && (
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           <Geographies geography={geoData as any}>
             {({ geographies }) =>

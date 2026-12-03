@@ -51,6 +51,8 @@ export interface APMentoratActif {
     needs_description: string;
   } | null;
   suivi_stats: APSuiviStats;
+  // Clôture demandée par le mentor, en attente de confirmation par l'AP
+  cloture_en_attente?: boolean;
 }
 
 export interface APMentor {
@@ -76,6 +78,8 @@ export interface APMentorHistorique {
   date_fin: string | null;
   closure_reason: string;
   suivi_stats: APSuiviStats;
+  // Clôture demandée par le mentor, en attente de confirmation par l'AP
+  cloture_en_attente?: boolean;
 }
 
 export interface APMesMenutorat {

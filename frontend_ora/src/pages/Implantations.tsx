@@ -312,7 +312,7 @@ export function Implantations() {
                 className="w-full"
                 style={{ display: 'block' }}
               >
-                {geoData && (
+                {geoData != null && (
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   <Geographies geography={geoData as any}>
                     {({ geographies }) =>
@@ -373,7 +373,7 @@ export function Implantations() {
                       <PoleListItem
                         key={pole.id}
                         pole={pole}
-                        selected={selectedPole?.id === pole.id}
+                        selected={false}
                         onClick={() => setSelectedPole(prev => prev?.id === pole.id ? null : pole)}
                       />
                     ))}

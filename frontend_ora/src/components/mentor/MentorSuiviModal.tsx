@@ -1,10 +1,6 @@
 // src/components/mentor/MentorSuiviModal.tsx
 import { useState, useEffect } from 'react';
-import {
-  X, Loader2, Save, Calendar, User, Mail, Phone, MapPin,
-  GraduationCap, AlertTriangle, Clock, CheckCircle, Pencil,
-  Target, BookOpen, Lock,
-} from 'lucide-react';
+import { X, Loader2, Save, Calendar, User, Mail, Phone, MapPin, GraduationCap, Clock, CheckCircle, Pencil, Target, BookOpen, Lock } from 'lucide-react';
 import api from '../../services/api';
 import type { MentoratActif } from '../../pages/member/mentor/MentorDashboard';
 
@@ -45,7 +41,7 @@ function JeuneSection({ mentoratId, jeune }: {
   const [diplomeLabel, setDiplomeLabel]     = useState(jeune.diplome_label);
   const [situation, setSituation]           = useState(jeune.situation);
   const [situationLabel, setSituationLabel] = useState(jeune.situation_label);
-  const [etabId, setEtabId]                 = useState<number | null>(jeune.etablissement_id);
+  const [, setEtabId]                       = useState<number | null>(jeune.etablissement_id);
   const [displayNom, setDisplayNom]         = useState(jeune.nom_etablissement);
   // etabSelectVal tracks what's selected in the dropdown independently of displayNom
   const [etabSelectVal, setEtabSelectVal]   = useState<string>(

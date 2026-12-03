@@ -66,7 +66,7 @@ export function MiniMap() {
         className="w-full"
         style={{ display: 'block' }}
       >
-        {geoData && (
+        {geoData != null && (
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           <Geographies geography={geoData as any}>
             {({ geographies }) =>

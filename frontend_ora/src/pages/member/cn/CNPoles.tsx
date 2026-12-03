@@ -87,7 +87,7 @@ export function CNPoles() {
       let all: Pole[] = [];
       let url: string | null = '/poles/?page_size=100';
       while (url) {
-        const res = await api.get(url);
+        const res: { data: { results?: Pole[]; next?: string | null } } = await api.get(url);
         const data = res.data.results ?? res.data;
         all = all.concat(Array.isArray(data) ? data : []);
         url = res.data.next ?? null;

@@ -4,12 +4,8 @@ import { useReactToPrint } from 'react-to-print';
 import api from '../../../services/api';
 import { fetchNationalKPIsDetailed } from '../../../services/kpiService';
 import type { KpiPeriod } from '../../../services/kpiService';
-import type { NationalKPIDetailed, PoleKPI, PoleSummaryKPI, FinancementParAssocKPI } from '../../../types/kpi';
-import {
-  Users, UserCheck, AlertTriangle, TrendingUp, TrendingDown,
-  RefreshCw, Activity, FileDown, ChevronUp, ChevronDown,
-  ArrowLeft, CheckCircle, XCircle, Hourglass, Clock, Zap, Download,
-} from 'lucide-react';
+import type { NationalKPIDetailed, PoleKPI, PoleSummaryKPI } from '../../../types/kpi';
+import { Users, UserCheck, AlertTriangle, TrendingUp, TrendingDown, RefreshCw, Activity, FileDown, ChevronUp, ChevronDown, ArrowLeft, CheckCircle, Hourglass, Clock, Zap, Download } from 'lucide-react';
 import {
   PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, CartesianGrid,
@@ -88,20 +84,6 @@ function ChartCard({ title, children, className = '' }: {
   );
 }
 
-function TauxBar({ label, value, color = '#3b82f6' }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-sm">
-        <span className="text-slate-600">{label}</span>
-        <span className="font-medium text-slate-900">{value}%</span>
-      </div>
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, value)}%`, backgroundColor: color }} />
-      </div>
-    </div>
-  );
-}
-
 function LegendDot({ color, label }: { color: string; label: string }) {
   return (
     <div className="flex items-center gap-2">
@@ -116,26 +98,6 @@ function SectionTitle({ children }: { children: React.ReactNode }) {
     <h2 className="text-sm font-semibold uppercase tracking-widest text-slate-500 mb-3">
       {children}
     </h2>
-  );
-}
-
-function ProfilBar({ label, count, total, color }: {
-  label: string; count: number; total: number; color: string;
-}) {
-  const pct = total > 0 ? Math.round(count / total * 100) : 0;
-  return (
-    <div className="space-y-0.5">
-      <div className="flex items-center justify-between text-sm">
-        <span className="text-slate-600">{label}</span>
-        <span className="text-slate-500 text-xs">
-          {count} <span className="font-bold text-slate-900 ml-1">{pct}%</span>
-        </span>
-      </div>
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div className="h-full rounded-full transition-all"
-          style={{ width: `${Math.min(pct, 100)}%`, backgroundColor: color }} />
-      </div>
-    </div>
   );
 }
 
@@ -160,8 +122,6 @@ const PROBLEMATIQUES_LABELS: Record<string, string> = {
   soutien_scolaire:   'Soutien scolaire',
   autre:              'Autre',
 };
-
-const PROB_COLORS = ['#7c3aed', '#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
 
 // ─────────────────────────────────────────────────────────────
 // MODAL SÉLECTION SECTIONS PDF
@@ -672,50 +632,6 @@ function NationalView({
 }
 
 // ─────────────────────────────────────────────────────────────
-// PIVOT TABLE : financements × associations
-// ─────────────────────────────────────────────────────────────
-function FinancementsAssocTable({ rows }: { rows: FinancementParAssocKPI[] }) {
-  // Build pivot: financements as rows, associations as columns
-  const financements = [...new Set(rows.map(r => r.financement__nom))];
-  const associations = [...new Set(rows.map(r => r.mentorat__mentor__association__name ?? '—'))];
-  const cell = (fin: string, assoc: string) =>
-    rows.find(r => r.financement__nom === fin && (r.mentorat__mentor__association__name ?? '—') === assoc)?.count ?? 0;
-
-  if (financements.length === 0) return null;
-  return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-xs">
-        <thead>
-          <tr className="bg-slate-50 border-b border-slate-100">
-            <th className="text-left px-3 py-2 font-semibold text-slate-600">Financeur</th>
-            {associations.map(a => (
-              <th key={a} className="text-center px-3 py-2 font-semibold text-slate-600">{a}</th>
-            ))}
-            <th className="text-center px-3 py-2 font-semibold text-slate-600">Total</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-50">
-          {financements.map(fin => {
-            const total = associations.reduce((s, a) => s + cell(fin, a), 0);
-            return (
-              <tr key={fin} className="hover:bg-slate-50">
-                <td className="px-3 py-2 font-medium text-slate-800">{fin}</td>
-                {associations.map(a => (
-                  <td key={a} className="px-3 py-2 text-center text-slate-700">
-                    {cell(fin, a) || <span className="text-slate-300">—</span>}
-                  </td>
-                ))}
-                <td className="px-3 py-2 text-center font-bold text-slate-900">{total}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────
 // VUE PÔLE DÉTAILLÉE — identique à PoleKPIs.tsx
 // ─────────────────────────────────────────────────────────────
 function PoleDetailView({ data, nationalData, poleName, period }: {
@@ -729,12 +645,6 @@ function PoleDetailView({ data, nationalData, poleName, period }: {
     { name: 'Garçons', value: data.garcons, color: '#3b82f6' },
     ...(data.autres > 0 ? [{ name: 'Autres', value: data.autres, color: '#a78bfa' }] : []),
   ];
-  const statutData = [
-    { name: 'Actifs',     value: data.mentorats_actifs,     color: '#10b981' },
-    { name: 'En attente', value: data.mentorats_pending,    color: '#f59e0b' },
-    { name: 'Clôturés',   value: data.mentorats_closes,    color: '#6b7280' },
-    { name: 'Abandonnés', value: data.mentorats_abandonnes, color: '#ef4444' },
-  ].filter(d => d.value > 0);
   const assocData = (data.mentors_par_association ?? []).slice(0, 8).map(a => ({
     name: a.association__name ?? '—', mentors: a.count,
   }));
@@ -1132,18 +1042,6 @@ function PoleDetailView({ data, nationalData, poleName, period }: {
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// CONTENU D'IMPRESSION — dimensions fixes (pas de ResponsiveContainer)
-// ─────────────────────────────────────────────────────────────
-function PRow({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', borderBottom: '1px solid #f1f5f9' }}>
-      <span style={{ color: '#475569', fontSize: 12 }}>{label}</span>
-      <strong style={{ fontSize: 12 }}>{value}</strong>
-    </div>
-  );
-}
-
 function PrintContent({ nationalData, poleData, selectedPoleName, period, printSections }: {
   nationalData: NationalKPIDetailed | null;
   poleData: PoleKPI | null;
@@ -1152,7 +1050,6 @@ function PrintContent({ nationalData, poleData, selectedPoleName, period, printS
   printSections: Set<string>;
 }) {
   const has = (key: string) => printSections.size === 0 || printSections.has(key);
-  const title = selectedPoleName ? `KPIs Pôle : ${selectedPoleName}` : 'KPIs Nationaux';
   const date  = new Date().toLocaleDateString('fr-FR');
 
   /* ── VUE PÔLE ─────────────────────────────────────────────── */

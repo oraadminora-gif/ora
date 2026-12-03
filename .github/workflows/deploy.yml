@@ -82,6 +82,7 @@ jobs:
         working-directory: frontend_ora
         run: |
           npm install
+          npx tsc -p tsconfig.app.json --noEmit   # vérification des types des pages
           npm run build
 
   deploy:

@@ -2,12 +2,7 @@
 import { useState, useEffect } from 'react';
 import api from '../../../services/api';
 import { sanitizePhoneInput } from '../../../utils/phone';
-import {
-  Users, UserPlus, Shield, Search,
-  CheckCircle, XCircle, ToggleLeft, ToggleRight,
-  Mail, Phone, User, Save, Copy, Check, X,
-  MapPin, Building2, Briefcase,
-} from 'lucide-react';
+import { Users, UserPlus, Shield, Search, CheckCircle, ToggleLeft, ToggleRight, Mail, Phone, User, Save, Copy, Check, X, MapPin, Building2, Briefcase } from 'lucide-react';
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 

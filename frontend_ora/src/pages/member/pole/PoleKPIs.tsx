@@ -6,10 +6,7 @@ import type { KpiPeriod } from '../../../services/kpiService';
 import type { PoleKPI, NationalKPIDetailed } from '../../../types/kpi';
 import { useAuth } from '../../../contexts/AuthContext';
 import api from '../../../services/api';
-import {
-  Users, UserCheck, AlertTriangle, Clock, TrendingUp, TrendingDown,
-  RefreshCw, CheckCircle, XCircle, Hourglass, Zap, Activity, FileDown,
-} from 'lucide-react';
+import { Users, UserCheck, AlertTriangle, Clock, TrendingUp, TrendingDown, RefreshCw, CheckCircle, Hourglass, Zap, Activity, FileDown } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
   ResponsiveContainer, PieChart, Pie, Cell,
@@ -104,39 +101,6 @@ function ChartCard({ title, children, className = '' }: {
     <div className={`bg-white rounded-xl border border-slate-200 p-6 ${className}`}>
       <h3 className="font-semibold text-slate-900 mb-4">{title}</h3>
       {children}
-    </div>
-  );
-}
-
-function TauxBar({ label, value, color = '#3b82f6' }: { label: string; value: number; color?: string }) {
-  return (
-    <div className="space-y-1">
-      <div className="flex justify-between text-sm">
-        <span className="text-slate-600">{label}</span>
-        <span className="font-medium text-slate-900">{value}%</span>
-      </div>
-      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-        <div className="h-full rounded-full" style={{ width: `${Math.min(100, value)}%`, backgroundColor: color }} />
-      </div>
-    </div>
-  );
-}
-
-function GaugeRing({ value, max, color = '#3b82f6', label }: {
-  value: number; max: number; color?: string; label: string;
-}) {
-  const r = 40; const circ = 2 * Math.PI * r;
-  const dash = max > 0 ? Math.min(1, value / max) * circ : 0;
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <svg width="100" height="100" viewBox="0 0 100 100">
-        <circle cx="50" cy="50" r={r} fill="none" stroke="#e2e8f0" strokeWidth="10" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={color} strokeWidth="10"
-          strokeDasharray={`${dash} ${circ}`} strokeLinecap="round" transform="rotate(-90 50 50)" />
-        <text x="50" y="46" textAnchor="middle" fill="#1e293b" fontSize="16" fontWeight="700">{value}</text>
-        <text x="50" y="62" textAnchor="middle" fill="#94a3b8" fontSize="10">/ {max}</text>
-      </svg>
-      <span className="text-xs text-slate-500 text-center">{label}</span>
     </div>
   );
 }
@@ -263,15 +227,6 @@ function PrintContent({ poleData, nationalData, period, includedSections }: {
     { name: 'Garçons', value: poleData.garcons, color: '#3b82f6' },
     ...(poleData.autres > 0 ? [{ name: 'Autres', value: poleData.autres, color: '#a78bfa' }] : []),
   ];
-  const statutData = [
-    { name: 'Actifs',     value: poleData.mentorats_actifs,     color: '#10b981' },
-    { name: 'En attente', value: poleData.mentorats_pending,    color: '#f59e0b' },
-    { name: 'Clôturés',   value: poleData.mentorats_closes,    color: '#6b7280' },
-    { name: 'Abandonnés', value: poleData.mentorats_abandonnes, color: '#ef4444' },
-  ].filter(d => d.value > 0);
-  const assocData = (poleData.mentors_par_association ?? []).slice(0, 8).map(a => ({
-    name: a.association__name ?? '—', mentors: a.count,
-  }));
 
   return (
     <div style={{ fontFamily: 'Arial, sans-serif', color: '#1e293b', fontSize: 12, padding: 0 }}>
@@ -706,12 +661,6 @@ export function PoleKPIs() {
     { name: 'Garçons', value: poleData.garcons, color: '#3b82f6' },
     ...(poleData.autres > 0 ? [{ name: 'Autres', value: poleData.autres, color: '#a78bfa' }] : []),
   ];
-  const statutData = [
-    { name: 'Actifs',     value: poleData.mentorats_actifs,     color: '#10b981' },
-    { name: 'En attente', value: poleData.mentorats_pending,    color: '#f59e0b' },
-    { name: 'Clôturés',   value: poleData.mentorats_closes,    color: '#6b7280' },
-    { name: 'Abandonnés', value: poleData.mentorats_abandonnes, color: '#ef4444' },
-  ].filter(d => d.value > 0);
   const assocData = (poleData.mentors_par_association ?? []).slice(0, 8).map(a => ({
     name: a.association__name ?? '—', mentors: a.count,
   }));

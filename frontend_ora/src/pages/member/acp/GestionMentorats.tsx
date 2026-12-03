@@ -4,22 +4,8 @@ import api from '../../../services/api';
 import {
   Search, Loader2, AlertCircle, X, CheckCircle,
   HandHeart, AlertTriangle, Download, ClipboardList, ChevronDown, RotateCcw,
-  UserCheck, Building2, User, FileText,
 } from 'lucide-react';
 import { APSuiviMentoratModal } from '../../../components/ap/APSuiviMentoratModal';
-
-// Motifs de clôture structurés — mêmes codes/libellés que CLOSURE_REASON_CHOICES
-// côté backend (core/models/mentorat.py), utilisés pour déterminer si le mail
-// d'évaluation au jeune doit partir (motif neutre = aucun mail).
-const CLOSURE_REASON_OPTIONS = [
-  { value: 'NO_CONTACT',        label: 'Aucun vrai contact établi' },
-  { value: 'LOST_CONTACT',      label: 'Perte définitive du contact' },
-  { value: 'DIPLOMA_FAIL',      label: 'Échec diplôme' },
-  { value: 'MENTEE_STOP',       label: 'Arrêt souhaité par le mentoré' },
-  { value: 'OBJECTIVE_REACHED', label: 'Objectif atteint' },
-  { value: 'OTHER',             label: 'Autre motif satisfaisant' },
-  { value: 'OTHER_NEGATIVE',    label: 'Autre motif insatisfaisant' },
-];
 
 // ─────────────────────────────────────────────────────────────
 // TYPES
@@ -58,11 +44,6 @@ interface Mentorat {
   problematiques: string[];
 }
 
-interface MentorOption { id: number; name: string; association: string; disponibilite: number; }
-interface PoleOption { id: number; name: string; code: string; }
-
-interface Animateur { id: number; name: string; association: string; }
-
 type TabFilter = 'all' | 'ACTIVE' | 'CLOSED' | 'ABORTED' | 'PENDING';
 
 // ─────────────────────────────────────────────────────────────
@@ -84,244 +65,6 @@ function StatusBadge({ status, label }: { status: string; label: string }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// MODAL EDIT MENTORAT
-// ─────────────────────────────────────────────────────────────
-function MentoratModal({
-  mentorat, animateurs, mentors, poles, onClose, onSaved,
-}: {
-  mentorat: Mentorat;
-  animateurs: Animateur[];
-  mentors: MentorOption[];
-  poles: PoleOption[];
-  onClose: () => void;
-  onSaved: (m: Mentorat) => void;
-}) {
-  const [status, setStatus]               = useState(mentorat.status);
-  const [closureReasonCode, setClosureReasonCode] = useState('');
-  const [closureReason, setClosureReason] = useState(mentorat.closure_reason ?? '');
-  const [messageJeune, setMessageJeune]   = useState('');
-  const [apId, setApId]                   = useState<string>(mentorat.ap_responsable_id ? String(mentorat.ap_responsable_id) : '');
-  const [mentorId, setMentorId]           = useState<string>(String(mentorat.mentor_id));
-  const [assignedPoleId, setAssignedPoleId] = useState<string>(String(mentorat.pole_id));
-  const [notesSuivi, setNotesSuivi]       = useState(mentorat.notes_suivi ?? '');
-  const [submitting, setSubmitting]       = useState(false);
-  const [error, setError]                 = useState<string | null>(null);
-
-  const poleChanged   = assignedPoleId !== String(mentorat.pole_id);
-  const mentorChanged = mentorId !== String(mentorat.mentor_id);
-
-  // Transitions autorisées — l'ACP a le contrôle total sur le statut
-  const allowedNext: Record<string, string[]> = {
-    PENDING: ['ACTIVE', 'ABORTED'],
-    ACTIVE:  ['CLOSED', 'ABORTED'],
-    CLOSED:  ['ACTIVE', 'ABORTED'],
-    ABORTED: ['ACTIVE', 'CLOSED'],
-  };
-  const nextOptions = allowedNext[mentorat.status] ?? [];
-  const needClosure = status === 'CLOSED' || status === 'ABORTED';
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (needClosure && !closureReasonCode) {
-      setError('Un motif de clôture est requis');
-      return;
-    }
-    setSubmitting(true);
-    setError(null);
-    try {
-      const payload: Record<string, unknown> = {
-        notes_suivi:       notesSuivi,
-        ap_responsable_id: apId ? Number(apId) : null,
-      };
-      if (status !== mentorat.status) {
-        payload.status = status;
-        if (needClosure) {
-          payload.closure_reason_code = closureReasonCode;
-          payload.closure_reason      = closureReason.trim();
-          payload.message             = messageJeune.trim();
-        }
-      }
-      if (mentorChanged) payload.mentor_id = Number(mentorId);
-      if (poleChanged)   payload.pole_id   = Number(assignedPoleId);
-      const res = await api.patch(`/pole/mentorats/${mentorat.id}/`, payload);
-      onSaved(res.data);
-    } catch (err: unknown) {
-      const e = err as { response?: { data?: { error?: string } } };
-      setError(e.response?.data?.error ?? 'Erreur lors de la sauvegarde');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Suivi du mentorat</h2>
-            <p className="text-xs text-slate-400 mt-0.5">{mentorat.mentor_name} → {mentorat.jeune_name}</p>
-          </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 px-6 py-4 space-y-5">
-
-          {/* ── Statut ── */}
-          <section className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Statut</h3>
-            <div className="flex items-center gap-3">
-              <StatusBadge status={mentorat.status} label={mentorat.status_label} />
-              {nextOptions.length > 0 && (
-                <select
-                  value={status}
-                  onChange={e => setStatus(e.target.value as Mentorat['status'])}
-                  className={INPUT}
-                >
-                  <option value={mentorat.status}>{mentorat.status_label} (inchangé)</option>
-                  {nextOptions.map(s => (
-                    <option key={s} value={s}>
-                      {s === 'ACTIVE' ? 'Actif' : s === 'CLOSED' ? 'Clôturé' : 'Abandonné'}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-
-            {needClosure && (
-              <>
-                <Field label="Motif de clôture *">
-                  <select
-                    required
-                    value={closureReasonCode}
-                    onChange={e => setClosureReasonCode(e.target.value)}
-                    className={INPUT}
-                  >
-                    <option value="">— Choisir un motif —</option>
-                    {CLOSURE_REASON_OPTIONS.map(o => (
-                      <option key={o.value} value={o.value}>{o.label}</option>
-                    ))}
-                  </select>
-                </Field>
-                <Field label="Détails (optionnel)">
-                  <textarea
-                    value={closureReason}
-                    onChange={e => setClosureReason(e.target.value)}
-                    rows={2}
-                    placeholder="Précisions internes sur la clôture…"
-                    className={`${INPUT} resize-none`}
-                  />
-                </Field>
-                <Field label="Message au jeune (optionnel, envoyé par email)">
-                  <textarea
-                    value={messageJeune}
-                    onChange={e => setMessageJeune(e.target.value)}
-                    rows={2}
-                    placeholder="Expliquez au jeune les raisons de la clôture…"
-                    className={`${INPUT} resize-none`}
-                  />
-                </Field>
-                {closureReasonCode === 'NO_CONTACT' && (
-                  <p className="text-[10px] text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-                    Motif neutre : aucun mail ne sera envoyé au jeune (y compris ce message).
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-
-          {/* ── Réassigner le mentor ── */}
-          <section className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <UserCheck className="w-3.5 h-3.5" /> Mentor assigné
-            </h3>
-            <select value={mentorId} onChange={e => setMentorId(e.target.value)} className={INPUT}>
-              {mentors.map(m => (
-                <option key={m.id} value={m.id}>
-                  {m.name} ({m.association}){m.disponibilite === 0 ? ' — saturé' : ''}
-                </option>
-              ))}
-            </select>
-            {mentorChanged && (
-              <p className="text-[10px] text-amber-600 flex items-center gap-1">
-                <AlertTriangle className="w-3 h-3 shrink-0" />
-                Le mentor sera réassigné. Les disponibilités seront ajustées si le mentorat est actif.
-              </p>
-            )}
-          </section>
-
-          {/* ── Transférer vers un autre pôle ── */}
-          <section className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <Building2 className="w-3.5 h-3.5" /> Pôle responsable
-            </h3>
-            <select value={assignedPoleId} onChange={e => setAssignedPoleId(e.target.value)} className={INPUT}>
-              {poles.map(p => (
-                <option key={p.id} value={p.id}>{p.name} ({p.code})</option>
-              ))}
-            </select>
-            {poleChanged && (
-              <p className="text-[10px] text-red-600 flex items-center gap-1">
-                <AlertTriangle className="w-3 h-3 shrink-0" />
-                Ce mentorat sera transféré à un autre pôle et disparaîtra de votre liste.
-              </p>
-            )}
-          </section>
-
-          {/* ── AP responsable ── */}
-          <section className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <User className="w-3.5 h-3.5" /> AP responsable
-            </h3>
-            <select value={apId} onChange={e => setApId(e.target.value)} className={INPUT}>
-              <option value="">— Aucun AP —</option>
-              {animateurs.map(a => (
-                <option key={a.id} value={a.id}>{a.name} ({a.association})</option>
-              ))}
-            </select>
-          </section>
-
-          {/* ── Notes de suivi ── */}
-          <section className="space-y-3">
-            <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5" /> Notes de suivi
-            </h3>
-            <textarea
-              value={notesSuivi}
-              onChange={e => setNotesSuivi(e.target.value)}
-              rows={3}
-              placeholder="Observations, points importants…"
-              className={`${INPUT} resize-none`}
-            />
-          </section>
-
-          {error && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />{error}
-            </div>
-          )}
-        </form>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button type="button" onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-500 hover:text-slate-700">
-            Annuler
-          </button>
-          <button onClick={handleSubmit} disabled={submitting}
-            className="flex items-center gap-2 px-5 py-2.5 bg-ora-blue text-white text-sm font-bold rounded-xl hover:bg-ora-blue/90 disabled:opacity-60 transition-all">
-            {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle className="w-4 h-4" />}
-            Enregistrer
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────
 // PAGE PRINCIPALE
 // ─────────────────────────────────────────────────────────────
 const TABS: { key: TabFilter; label: string }[] = [
@@ -331,148 +74,6 @@ const TABS: { key: TabFilter; label: string }[] = [
   { key: 'CLOSED',  label: 'Clôturés'  },
   { key: 'ABORTED', label: 'Abandonnés' },
 ];
-
-// ─────────────────────────────────────────────────────────────
-// MODAL EXPORT
-// ─────────────────────────────────────────────────────────────
-function ExportModal({ onClose }: { onClose: () => void }) {
-  const today = new Date().toISOString().split('T')[0];
-  const [dateDebut, setDateDebut] = useState('');
-  const [dateFin,   setDateFin]   = useState(today);
-  const [fmt,       setFmt]       = useState<'csv' | 'xlsx'>('xlsx');
-  const [loading,   setLoading]   = useState(false);
-  const [error,     setError]     = useState('');
-
-  const handleExport = async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const params = new URLSearchParams({ file_format: fmt });
-      if (dateDebut) params.append('date_debut', dateDebut);
-      if (dateFin)   params.append('date_fin',   dateFin);
-
-      const res = await api.get(`/pole/mentorats/export-csv/?${params}`, {
-        responseType: 'blob',
-      });
-
-      const disposition = res.headers['content-disposition'] ?? '';
-      const match = disposition.match(/filename="(.+?)"/);
-      const filename = match ? match[1] : `mentorats_export.${fmt}`;
-
-      const mimeType = fmt === 'xlsx'
-        ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        : 'text/csv;charset=utf-8;';
-
-      const url  = URL.createObjectURL(new Blob([res.data], { type: mimeType }));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', filename);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
-      onClose();
-    } catch {
-      setError("Erreur lors de l'export. Veuillez réessayer.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const INPUT = "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ora-blue/30 focus:border-ora-blue";
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-sm">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <Download className="w-5 h-5 text-ora-blue" />
-            <h2 className="text-base font-bold text-slate-900">Exporter les mentorats</h2>
-          </div>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-100 rounded-lg text-slate-400">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="px-6 py-5 space-y-4">
-          {/* Format */}
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-slate-600">Format</label>
-            <div className="flex gap-2">
-              {(['xlsx', 'csv'] as const).map(f => (
-                <button key={f} onClick={() => setFmt(f)}
-                  className={`flex-1 py-2 text-sm font-semibold rounded-xl border-2 transition-all ${
-                    fmt === f
-                      ? 'border-ora-blue bg-ora-blue/5 text-ora-blue'
-                      : 'border-slate-200 text-slate-500 hover:border-slate-300'
-                  }`}>
-                  {f === 'xlsx' ? 'Excel (.xlsx)' : 'CSV (.csv)'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <p className="text-sm text-slate-500">
-            Filtrez par <span className="font-semibold">date de début</span> des mentorats.
-            Laissez vide pour tout exporter.
-          </p>
-
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-600">Date de début</label>
-              <input type="date" value={dateDebut}
-                onChange={e => setDateDebut(e.target.value)}
-                className={INPUT} />
-            </div>
-            <div className="space-y-1">
-              <label className="text-xs font-semibold text-slate-600">Date de fin</label>
-              <input type="date" value={dateFin}
-                max={today}
-                onChange={e => setDateFin(e.target.value)}
-                className={INPUT} />
-            </div>
-          </div>
-
-          <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-500 space-y-1">
-            <p className="font-semibold text-slate-600">Colonnes exportées :</p>
-            <ul className="list-disc list-inside space-y-0.5">
-              <li>Jeune (identité, diplôme, situation, établissement)</li>
-              <li>Mentor (coordonnées, association, formation)</li>
-              <li>AP responsable</li>
-              <li>Mentorat (statut, dates, notes, problématiques)</li>
-              <li>Financeurs associés</li>
-              <li>Activité de suivi (nb rencontres, durée, types)</li>
-            </ul>
-          </div>
-
-          {error && (
-            <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />{error}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100">
-          <button onClick={onClose}
-            className="px-4 py-2 text-sm text-slate-500 hover:text-slate-700">
-            Annuler
-          </button>
-          <button onClick={handleExport} disabled={loading}
-            className="flex items-center gap-2 px-5 py-2.5 bg-ora-blue text-white text-sm font-bold rounded-xl hover:bg-ora-blue/90 disabled:opacity-60 transition-all">
-            {loading
-              ? <Loader2 className="w-4 h-4 animate-spin" />
-              : <Download className="w-4 h-4" />
-            }
-            {loading ? 'Téléchargement…' : `Télécharger ${fmt.toUpperCase()}`}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 const PAGE_SIZE = 20;
 
@@ -543,9 +144,6 @@ function ReopenModal({ mentorat, onClose, onConfirm, loading }: {
 export function GestionMentorats() {
   const [mentorats, setMentorats]     = useState<Mentorat[]>([]);
   const [meta, setMeta]               = useState<MentoratMeta | null>(null);
-  const [animateurs, setAnimateurs]   = useState<Animateur[]>([]);
-  const [mentors, setMentors]         = useState<MentorOption[]>([]);
-  const [poles, setPoles]             = useState<PoleOption[]>([]);
   const [loading, setLoading]         = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError]             = useState<string | null>(null);
@@ -553,7 +151,6 @@ export function GestionMentorats() {
   const [search, setSearch]           = useState('');
   const [tab, setTab]                 = useState<TabFilter>('ACTIVE');
   const [successMsg, setSuccessMsg]   = useState<string | null>(null);
-  const [editing, setEditing]               = useState<Mentorat | null>(null);
   const [showSuiviModal, setShowSuiviModal] = useState<number | null>(null);
   const [reopenTarget, setReopenTarget]     = useState<Mentorat | null>(null);
   const [reopenLoading, setReopenLoading]   = useState(false);
@@ -582,36 +179,6 @@ export function GestionMentorats() {
     }
   }, []);
 
-  // ── Chargement des listes de référence (une seule fois) ────────────────────
-  const loadRefData = useCallback(async () => {
-    try {
-      const [aRes, mentRes, polesRes] = await Promise.all([
-        api.get('/pole/animateurs/'),
-        api.get('/pole/mentors/'),
-        api.get('/poles/?page_size=100'),
-      ]);
-      const aps = (aRes.data.animateurs ?? []).map((a: {
-        id: number; name?: string; first_name?: string; last_name?: string; association: string;
-      }) => ({
-        id: a.id,
-        name: a.name ?? `${a.first_name ?? ''} ${a.last_name ?? ''}`.trim(),
-        association: a.association,
-      }));
-      setAnimateurs(aps);
-      setMentors((mentRes.data.mentors ?? []).map((m: {
-        id: number; name: string; association: string; disponibilite: number;
-      }) => ({ id: m.id, name: m.name, association: m.association, disponibilite: m.disponibilite })));
-      const poleList: PoleOption[] = (polesRes.data.results ?? polesRes.data).map((p: {
-        id: number; name: string; code: string;
-      }) => ({ id: p.id, name: p.name, code: p.code }));
-      setPoles(poleList);
-    } catch { /* silencieux */ }
-  }, []);
-
-  useEffect(() => {
-    loadRefData();
-  }, [loadRefData]);
-
   // Reset page 1 quand filtre ou search change
   useEffect(() => {
     fetchMentorats(tab, search, 1, false);
@@ -639,19 +206,6 @@ export function GestionMentorats() {
     CLOSED:  meta?.counts?.CLOSED  ?? 0,
     ABORTED: meta?.counts?.ABORTED ?? 0,
   }), [meta]);
-
-  const handleSaved = (saved: Mentorat) => {
-    const originalPoleId = editing?.pole_id;
-    if (originalPoleId && saved.pole_id !== originalPoleId) {
-      setMentorats(prev => prev.filter(m => m.id !== saved.id));
-      setSuccessMsg('Mentorat transféré vers un autre pôle.');
-    } else {
-      setMentorats(prev => prev.map(m => m.id === saved.id ? saved : m));
-      setSuccessMsg('Mentorat mis à jour.');
-    }
-    setEditing(null);
-    setTimeout(() => setSuccessMsg(null), 4000);
-  };
 
   const handleReopen = async () => {
     if (!reopenTarget) return;
@@ -796,7 +350,7 @@ export function GestionMentorats() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-2.5">
                         {m.alerte_rouge && (
-                          <AlertTriangle className="w-3.5 h-3.5 text-red-500 shrink-0" title="Alerte rouge" />
+                          <span title="Alerte rouge" className="shrink-0"><AlertTriangle className="w-3.5 h-3.5 text-red-500" /></span>
                         )}
                         <div>
                           <p className="font-semibold text-slate-900">{m.mentor_name}</p>
@@ -893,16 +447,3 @@ export function GestionMentorats() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────
-// HELPERS UI
-// ─────────────────────────────────────────────────────────────
-const INPUT = "w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-ora-blue/30 focus:border-ora-blue";
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1">
-      <label className="text-xs font-semibold text-slate-600">{label}</label>
-      {children}
-    </div>
-  );
-}

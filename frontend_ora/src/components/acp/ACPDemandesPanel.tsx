@@ -25,7 +25,6 @@ function deptCodeFromCodePostal(codePostal: string): string {
   if (!cp) return '';
   return cp.startsWith('97') || cp.startsWith('98') ? cp.slice(0, 3) : cp.slice(0, 2);
 }
-interface DeptOption  { id: number; code: string; name: string; label: string }
 
 // Date de naissance : pas dans le futur, au moins 16 ans
 const MAX_BIRTH_DATE = (() => {
@@ -481,7 +480,7 @@ function exportDemandes(demandes: ACPDemande[]) {
 
 // ── Demand list ───────────────────────────────────────────────────────────────
 function DemandesList({
-  demandes, poleId, onRerouter, onRefuser, flashId,
+  demandes, onRerouter, onRefuser, flashId,
 }: {
   demandes: ACPDemande[];
   poleId: number;

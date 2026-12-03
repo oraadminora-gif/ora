@@ -4,12 +4,7 @@ import * as XLSX from 'xlsx';
 import { useAuth } from '../../../contexts/AuthContext';
 import api from '../../../services/api';
 import { sanitizePhoneInput } from '../../../utils/phone';
-import {
-  Plus, Search, GraduationCap, Loader2, AlertCircle,
-  Pencil, X, CheckCircle, UserX, UserCheck, Users, Key, Copy,
-  Link2, Link2Off, UserPlus, Ban, ChevronDown, ChevronUp, Trash2,
-  Download,
-} from 'lucide-react';
+import { Plus, Search, GraduationCap, Loader2, AlertCircle, Pencil, X, CheckCircle, UserX, UserCheck, Users, Key, Copy, Link2, Link2Off, Ban, Trash2, Download } from 'lucide-react';
 
 // ─────────────────────────────────────────────────────────────
 // TYPES

@@ -81,7 +81,7 @@ function ContactCard({ role, fn, ln, email, phone, city, poleName, poleCode, ass
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-semibold text-slate-900 truncate">{fn} {ln}</p>
             {isSuperAdmin && (
-              <Crown className="w-3.5 h-3.5 text-amber-500 shrink-0" title="Super admin" />
+              <span title="Super admin" className="shrink-0"><Crown className="w-3.5 h-3.5 text-amber-500" /></span>
             )}
           </div>
           <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
