@@ -265,7 +265,7 @@ Le site ne se met **jamais** à jour tout seul : une personne valide chaque
 mise en ligne.
 
 1. La modification est envoyée sur GitHub (`git push`), par un développeur
-   ou par Claude.
+   
 2. GitHub lance les **vérifications** (2 à 3 minutes) : le serveur démarre,
    les tests automatiques (une trentaine) passent, les pages se construisent.
    - En cas d'échec : mail de GitHub, **rien n'est mis en ligne**. Le détail
@@ -381,9 +381,24 @@ Dans **Git Bash**, depuis le dossier du projet :
 ```bash
 bash deploy/test_restauration.sh
 ```
-Le script restaure la dernière sauvegarde dans une base temporaire sur le
-PC, compte les données, puis supprime cette base. Il doit finir par
-« ✓ Test réussi ». Il nécessite PostgreSQL installé sur le PC.
+Le script restaure la dernière sauvegarde du dossier `backups\` dans une
+base **temporaire** du PostgreSQL du PC, compte les données, puis supprime
+cette base. Il ne touche ni au serveur, ni au site, ni à la base de
+développement. Il doit finir par « ✓ Test réussi ».
+
+Pour tester une sauvegarde **récupérée du Google Drive** (exercice réussi le
+03/12/2026 depuis le second PC) : la déchiffrer dans `backups\` (voir
+« Récupérer une sauvegarde depuis Google Drive » ci-dessus), puis
+`bash deploy/test_restauration.sh backups/ora_db_AAAA-MM-JJ_HHhMM.sql.gz`.
+Ensuite, supprimer le fichier téléchargé et le fichier déchiffré.
+
+**Si le script répond `psql: command not found`** : Git Bash ne trouve pas
+PostgreSQL. Chercher l'outil avec
+`find "/c/Program Files/PostgreSQL" -iname psql.exe`, puis indiquer son
+dossier (sans `/psql.exe`), par exemple :
+`export PATH="$PATH:/c/Program Files/PostgreSQL/18/bin"`, et relancer.
+(« Programmes » dans l'Explorateur = `Program Files` en réalité.) Si rien
+n'est trouvé : réinstaller PostgreSQL en cochant *Command Line Tools*.
 
 ### Restaurer la base sur le serveur (situation grave uniquement)
 
@@ -415,7 +430,7 @@ C'est une opération pour un développeur.
 - Envoyées à **ora.adminora@gmail.com** dès qu'une erreur se produit : page
   en erreur, mail qui ne part pas, tâche de fond qui plante.
 - Le mail contient le détail technique : le transmettre tel quel à un
-  développeur (ou à Claude) pour diagnostic.
+  développeur  pour diagnostic.
 - Anti-avalanche : la même erreur n'est envoyée qu'une fois par heure,
   30 alertes maximum par jour.
 - Tester que les alertes arrivent :

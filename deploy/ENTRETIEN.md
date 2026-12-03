@@ -74,3 +74,5 @@ Environ 30 minutes par mois. Les commandes se lancent depuis
 - 02/12/2026 : copie chiffrée chaque nuit des sauvegardes et du fichier de
   secrets vers Google Drive (`deploy/backup_offsite.sh`) ; bilan « Tout est
   en ordre ».
+- 03/12/2026 : exercice de récupération réussi — sauvegarde téléchargée du
+  Google Drive, déchiffrée et restaurée (base temporaire) sur le second PC.
