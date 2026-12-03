@@ -253,9 +253,19 @@ ligne ni faire l'entretien). Compter une heure la première fois.
    `ora_backend`) : `..\.venv\Scripts\python.exe -m pytest -q` — tout doit
    être vert. GitHub les relance de toute façon avant chaque mise en ligne.
 
-La base locale est vide au départ (on y crée ses propres données d'essai).
-Ne pas y charger les vraies données du site : elles contiennent des
-informations personnelles.
+La base locale est vide au départ. **Pour travailler avec les vraies
+données** (pôles, mentors, demandes…), y charger une sauvegarde — par
+exemple la plus récente du Google Drive (§ 6), sans la déchiffrer avant :
+```bash
+bash deploy/charger_donnees_locales.sh ~/Downloads/ora_db_AAAA-MM-JJ_HHhMM.sql.gz.gpg
+```
+Le script demande `OUI` puis la phrase secrète de chiffrement, **remplace**
+la base locale, la met à niveau et affiche les chiffres. On se connecte
+ensuite en local avec ses identifiants du site en ligne. Il refuse de
+fonctionner si `.env` ne désigne pas une base de ce PC, ou si les mails
+risquent de partir réellement. À refaire quand on veut des données plus
+récentes. Ces données sont personnelles : PC protégé par un mot de passe,
+aucune copie ailleurs, supprimer ensuite le fichier téléchargé.
 
 ---
 
