@@ -6,7 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from core.models import Pole
-from core.services.geocoding import geocode_commune
+from core.services.geocoding import geocode_ville_du_pole
 from api.permissions import IsCNOrACP
 
 ETAT_LABELS = {
@@ -18,19 +18,22 @@ ETAT_LABELS = {
 }
 
 # Cache process-level pour éviter de rappeler l'API à chaque requête
-_VILLE_COORDS: dict[str, tuple[float, float] | None] = {}
+_VILLE_COORDS: dict[tuple[str, tuple[str, ...]], tuple[float, float] | None] = {}
 
 
-def _geocode_villes(villes: list[str]) -> dict[str, tuple[float, float] | None]:
-    """Géocode une liste de villes en parallèle (avec cache en mémoire)."""
-    missing = [v for v in villes if v.lower().strip() not in _VILLE_COORDS]
+def _geocode_villes(villes: list[tuple[str, tuple[str, ...]]]) -> dict[tuple[str, tuple[str, ...]], tuple[float, float] | None]:
+    """
+    Géocode des couples (ville, départements du pôle) en parallèle, avec cache
+    en mémoire. Les départements servent à choisir la bonne commune homonyme.
+    """
+    cle = lambda v: (v[0].lower().strip(), v[1])
+    missing = list({cle(v): v for v in villes if cle(v) not in _VILLE_COORDS}.values())
     if missing:
         with ThreadPoolExecutor(max_workers=min(len(missing), 10)) as pool:
-            futures = {pool.submit(geocode_commune, v): v for v in missing}
+            futures = {pool.submit(geocode_ville_du_pole, v[0], list(v[1])): v for v in missing}
             for fut in as_completed(futures):
-                v = futures[fut]
-                _VILLE_COORDS[v.lower().strip()] = fut.result()
-    return {v: _VILLE_COORDS.get(v.lower().strip()) for v in villes}
+                _VILLE_COORDS[cle(futures[fut])] = fut.result()
+    return {v: _VILLE_COORDS.get(cle(v)) for v in villes}
 
 
 class CNImplantationsView(APIView):
@@ -69,7 +72,8 @@ class CNImplantationsView(APIView):
         )
 
         # Géocode toutes les villes d'un coup (parallèle + cache)
-        all_villes = [v for pole in poles for v in (pole.villes or [])]
+        depts_du_pole = {pole.id: tuple(sorted(d.code for d in pole.departments.all())) for pole in poles}
+        all_villes = [(v, depts_du_pole[pole.id]) for pole in poles for v in (pole.villes or [])]
         coords_map = _geocode_villes(all_villes) if all_villes else {}
 
         poles_data = []
@@ -95,7 +99,7 @@ class CNImplantationsView(APIView):
 
             villes_geo = []
             for v in (pole.villes or []):
-                coords = coords_map.get(v)
+                coords = coords_map.get((v, depts_du_pole[pole.id]))
                 villes_geo.append({
                     'name': v,
                     'lat':  coords[0] if coords else None,

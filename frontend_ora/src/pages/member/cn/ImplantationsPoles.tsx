@@ -7,6 +7,7 @@ import {
   Geography,
 } from '@vnedyalk0v/react19-simple-maps';
 import { useReactToPrint } from 'react-to-print';
+import { CarteVillesPoles } from '../../../components/implantations/CarteVillesPoles';
 import api from '../../../services/api';
 import {
   Loader2, AlertCircle, MapPin, Users, HandHeart,
@@ -250,6 +251,14 @@ export function ImplantationsPoles() {
     documentTitle: `carte-departements-ora-${docDate}`,
     pageStyle: `@page { size: A4 landscape; margin: 10mm; } ${PRINT_BASE}`,
   });
+  const villesRef = useRef<HTMLDivElement>(null);
+  const handlePrintVilles = useReactToPrint({
+    contentRef: villesRef,
+    documentTitle: `implantation-des-poles-ora-${docDate}`,
+    // Une seule page A4 paysage : la carte est réduite pour tenir en hauteur
+    pageStyle: `@page { size: A4 landscape; margin: 8mm; } ${PRINT_BASE}
+      .carte-villes-print svg { width: auto !important; height: 180mm !important; margin: 0 auto; }`,
+  });
 
   useEffect(() => {
     if (!showExportMenu) return;
@@ -321,6 +330,7 @@ export function ImplantationsPoles() {
 
   const EXPORT_OPTIONS = [
     { label: 'Carte des pôles',  desc: 'Carte départementale',      fn: () => { handlePrintMap();    setShowExport(false); } },
+    { label: 'Carte des villes', desc: 'Implantation des pôles',    fn: () => { handlePrintVilles(); setShowExport(false); } },
     { label: 'Les deux cartes',  desc: 'Document complet',           fn: () => { handlePrintAll();    setShowExport(false); } },
   ];
 
@@ -483,6 +493,17 @@ export function ImplantationsPoles() {
           )}
         </div>
       </div>
+
+      {/* ── Carte des villes ───────────────────────────────── */}
+      <CarteVillesPoles
+        poles={data.poles}
+        coveredDeptCodes={new Set(Object.keys(data.department_pole_map))}
+        nbPoles={stats.total_poles}
+        nbDepartements={stats.total_departments_covered}
+        geoData={geoData}
+        contentRef={villesRef}
+        onExport={handlePrintVilles}
+      />
 
       {/* Tooltip département */}
       {tooltip && (

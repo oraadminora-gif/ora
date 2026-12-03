@@ -5,6 +5,7 @@ Pas de clé API requise. Gratuit. Données gouvernementales.
 """
 import math
 import logging
+import re
 import requests
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,39 @@ def geocode_commune(commune: str, code_postal: str = "") -> tuple[float, float] 
         logger.warning("Geocoding failed for %r: %s", query, exc)
 
     return None
+
+
+def geocode_ville_du_pole(ville: str, dept_codes: list[str]) -> tuple[float, float] | None:
+    """
+    Retourne (latitude, longitude) d'une ville d'un pôle. Parmi les communes
+    homonymes (« Clermont » : Oise, Landes… et Clermont-Ferrand), choisit la
+    première située dans un département du pôle ; sinon la première trouvée.
+    """
+    ville = (ville or '').strip()
+    # « Métropole de Lyon », « Agglomération de Pau »… : on cherche la ville
+    ville = re.sub(
+        r"^(m[ée]tropole|agglom[ée]ration|communaut[ée] (urbaine|d'agglom[ée]ration))\s+(de\s+la\s+|de\s+l'|du\s+|des\s+|de\s+|d')?",
+        '', ville, flags=re.I,
+    ).strip()
+    if not ville:
+        return None
+    try:
+        resp = requests.get(GEOCODE_URL, params={"q": ville, "limit": 10, "type": "municipality"}, timeout=5)
+        resp.raise_for_status()
+        features = resp.json().get("features", [])
+    except Exception as exc:
+        logger.warning("Geocoding failed for %r: %s", ville, exc)
+        return None
+    if not features:
+        return None
+    # Le code INSEE de la commune commence par le code du département (01, 2A, 971…)
+    dans_le_pole = next(
+        (f for f in features
+         if any(str(f["properties"].get("citycode", "")).startswith(d) for d in dept_codes if d)),
+        None,
+    )
+    lon, lat = (dans_le_pole or features[0])["geometry"]["coordinates"]
+    return float(lat), float(lon)
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
