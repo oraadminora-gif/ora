@@ -7,6 +7,7 @@ import {
   ComposableMap, createCoordinates, Geographies, Geography, Marker,
 } from '@vnedyalk0v/react19-simple-maps';
 import { Download } from 'lucide-react';
+import { geoPourCarte } from '../../utils/geoPourCarte';
 
 export interface VillePole { name: string; lat: number | null; lon: number | null }
 
@@ -41,7 +42,8 @@ const GRIS_BORD   = '#b58fb0';
 type Boite = [number, number, number, number]; // x, y, largeur, hauteur
 type Ancre = 'start' | 'end' | 'middle';
 interface Placement { dx: number; dy: number; ancre: Ancre; trait: [number, number] | null }
-interface Candidat { b: Boite; ancre: Ancre; cout: number; trait: [number, number] | null }
+interface Candidat { b: Boite; ancre: Ancre; cout: number; trait: [number, number] | null; marge?: boolean }
+const estMarge = (c: Candidat) => c.marge === true;
 
 const POLICE   = 'bold 9px Arial, Helvetica, sans-serif';
 const HAUTEUR  = 9;   // hauteur d'un nom (9 px)
@@ -110,7 +112,13 @@ const DIRECTIONS: [number, number, Ancre, number][] = [
   [1, 0, 'start', 0], [-1, 0, 'end', 0.5], [0, -1, 'middle', 0.8], [0, 1, 'middle', 0.9],
   [1, -1, 'start', 1.1], [1, 1, 'start', 1.2], [-1, -1, 'end', 1.4], [-1, 1, 'end', 1.5],
 ];
-const DISTANCES = [4.5, 8, 12, 17, 23, 30, 38];
+const DISTANCES = [4.5, 8, 12, 17];
+
+// Là où c'est trop serré, le nom part dans la marge (mer, pays voisins),
+// aligné en colonne, avec une flèche vers son point.
+const COLONNE_DROITE = 668;  // début des noms, à droite de la France
+const COLONNE_GAUCHE = 84;   // fin des noms, à gauche (océan)
+const PAS_COLONNE    = 11;
 
 function candidatsPour(x: number, y: number, w: number, fond: ((x: number, y: number) => number) | null): Candidat[] {
   const res: Candidat[] = [];
@@ -137,7 +145,29 @@ function candidatsPour(x: number, y: number, w: number, fond: ((x: number, y: nu
       res.push({ b, ancre, cout, trait: loin ? [tx - x, ty - y] : null });
     }
   }
+  // Positions dans la marge, du côté le plus proche
+  const droite = x > W / 2;
+  for (let yy = 125; yy + HAUTEUR < H - 5; yy += PAS_COLONNE) {
+    const bx = droite ? COLONNE_DROITE : COLONNE_GAUCHE - w;
+    const b: Boite = [bx, yy, w, HAUTEUR];
+    const tx = droite ? bx - 2 : bx + w + 2, ty = yy + HAUTEUR / 2;
+    let cout = 4 + Math.hypot(tx - x, ty - y) * 0.03;
+    if (fond) {
+      // La marge doit être vide : pas sur la France (ni sur la Corse)
+      for (let k = 0; k <= 4; k++) if (fond(bx + (w * k) / 4, yy + HAUTEUR / 2) !== 0) cout += 50;
+    }
+    if (recouvrement(b, ENTETE, 0) > 0) cout += 1000;
+    res.push({ b, ancre: droite ? 'start' : 'end', cout, trait: [tx - x, ty - y], marge: true });
+  }
   return res;
+}
+
+/** Distance d'un point à un segment */
+function distSegment(p: number[], a: number[], b: number[]): number {
+  const vx = b[0] - a[0], vy = b[1] - a[1];
+  const l2 = vx * vx + vy * vy || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2));
+  return Math.hypot(p[0] - a[0] - t * vx, p[1] - a[1] - t * vy);
 }
 
 function placerNoms(
@@ -155,6 +185,12 @@ function placerNoms(
     const d = distBoite(pts[i], c.b);
     if (pts.some((q, j) => j !== i && distBoite(q, c.b) < d + 2)) c.cout += 15;
   }));
+  // Zone très serrée (plusieurs villes à moins de 25 unités) : le nom part
+  // plutôt dans la marge, avec une flèche
+  cands.forEach((liste, i) => {
+    const serre = pts.filter((q, j) => j !== i && Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]) < 25).length;
+    if (serre >= 2) liste.forEach(c => { if (!estMarge(c)) c.cout += 3 * serre; });
+  });
 
   const segment = (i: number, c: Candidat) =>
     c.trait ? [pts[i], [pts[i][0] + c.trait[0], pts[i][1] + c.trait[1]]] : null;
@@ -175,6 +211,8 @@ function placerNoms(
         if (segj && segmentsSeCroisent(seg[0], seg[1], segj[0], segj[1])) cout += 25;
       }
       if (segj && segmentCoupeBoite(segj[0], segj[1], c.b)) cout += 25;
+      // Une flèche ne passe pas sur le point d'une autre ville
+      if (seg && distSegment(pts[j], seg[0], seg[1]) < 5) cout += 30;
     }
     return cout;
   };
@@ -299,7 +337,7 @@ export function CarteVillesPoles({
         >
           {geoData != null && (
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            <Geographies geography={geoData as any}>
+            <Geographies geography={geoPourCarte(geoData, `villes-${ECHELLE}-${W}x${H}`) as any}>
               {({ geographies }) =>
                 geographies.map((geo, i) => {
                   const code = (geo.properties?.code as string | undefined) ?? String(i);
@@ -319,14 +357,26 @@ export function CarteVillesPoles({
             </Geographies>
           )}
 
+          <defs>
+            <marker id="fleche-ville" viewBox="0 0 10 10" refX="9" refY="5"
+              markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#334155" />
+            </marker>
+          </defs>
           {villes.map((v, i) => {
             const p = placements[i];
             return (
               <Marker key={`${v.name}-${i}`} coordinates={createCoordinates(v.lon, v.lat)}>
                 <circle r={3} fill="#dc2626" stroke="#ffffff" strokeWidth={1} />
-                {p.trait && (
-                  <line x1={0} y1={0} x2={p.trait[0]} y2={p.trait[1]} stroke="#475569" strokeWidth={0.5} />
-                )}
+                {p.trait && (() => {
+                  // Flèche du nom vers le point (s'arrête au bord du point)
+                  const [tx, ty] = p.trait;
+                  const l = Math.hypot(tx, ty) || 1;
+                  return (
+                    <line x1={tx} y1={ty} x2={(tx / l) * 4.5} y2={(ty / l) * 4.5}
+                      stroke="#334155" strokeWidth={0.7} markerEnd="url(#fleche-ville)" />
+                  );
+                })()}
                 <text
                   x={p.dx}
                   y={p.dy}

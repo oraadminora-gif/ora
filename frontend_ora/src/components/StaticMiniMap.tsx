@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { geoPourCarte } from '../utils/geoPourCarte';
 import {
   ComposableMap,
   createCoordinates,
@@ -88,7 +89,7 @@ export function StaticMiniMap() {
       >
         {geoData != null && (
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          <Geographies geography={geoData as any}>
+          <Geographies geography={geoPourCarte(geoData, 'mini-800x460') as any}>
             {({ geographies }) =>
               geographies.map((geo, i) => {
                 const code = (geo.properties?.code as string | undefined) ?? String(i);
