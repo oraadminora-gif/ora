@@ -425,6 +425,23 @@ ce qui a été saisi après la sauvegarde choisie sera perdu.**
    la base actuelle, arrête le site, restaure, met la structure à niveau,
    redémarre et vérifie que le site répond.
 
+**Si la sauvegarde voulue n'est plus sur le serveur** (plus de 30 jours,
+ou dossier `backups/` effacé) mais que le serveur fonctionne : la reprendre
+du Google Drive **directement depuis le serveur** (rclone et la phrase
+secrète y sont déjà) :
+```bash
+rclone lsf gdrive:ORA_sauvegardes | sort | tail      # choisir le fichier
+rclone copy gdrive:ORA_sauvegardes/ora_db_AAAA-MM-JJ_HHhMM.sql.gz.gpg /var/www/ora/backups/
+gpg --batch --pinentry-mode loopback --passphrase-file /root/.ora_backup_passphrase \
+    -d /var/www/ora/backups/ora_db_AAAA-MM-JJ_HHhMM.sql.gz.gpg > /var/www/ora/backups/ora_db_AAAA-MM-JJ_HHhMM.sql.gz
+bash /var/www/ora/deploy/restore_db.sh /var/www/ora/backups/ora_db_AAAA-MM-JJ_HHhMM.sql.gz
+```
+puis effacer le `.gpg` copié : `rm /var/www/ora/backups/*.gpg`.
+
+**Avant de restaurer en ligne, on peut d'abord vérifier la sauvegarde
+sur un PC** : `deploy/charger_donnees_locales.sh` (§ 4 bis) la charge en
+local pour voir si elle contient bien ce qu'on cherche.
+
 Si le serveur entier est perdu : en recréer un chez Hetzner et suivre
 `deploy/setup_vps.sh` (en-tête du script), avec le fichier de secrets
 récupéré du Drive, puis restaurer avec une sauvegarde du Drive (déchiffrée)
