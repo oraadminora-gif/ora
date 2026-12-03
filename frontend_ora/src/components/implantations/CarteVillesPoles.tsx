@@ -58,21 +58,30 @@ function largeurTexte(t: string): number {
   return ctxMesure ? ctxMesure.measureText(t).width : t.length * 5.6;
 }
 
-/** Masque terre/mer de la carte (1 = France), pour garder les noms sur la terre. */
-function masqueTerre(geoData: unknown): ((x: number, y: number) => boolean) | null {
+/** Fond sous un point de la carte : 2 = département d'un pôle (vert),
+ *  1 = autre département, 0 = mer ou étranger. Pour garder les noms sur le vert. */
+function masqueFond(geoData: unknown, verts: Set<string>): ((x: number, y: number) => number) | null {
   if (geoData == null || typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  ctx.beginPath();
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  geoPath(projection, ctx)(geoData as any);
-  ctx.fill();
+  const features: any[] = (geoData as any).features ?? [];
+  const chemin = geoPath(projection, ctx);
+  for (const f of features) {
+    ctx.beginPath();
+    chemin(f);
+    ctx.fillStyle = verts.has(f.properties?.code) ? '#ff0000' : '#0000ff';
+    ctx.fill();
+  }
   const px = ctx.getImageData(0, 0, W, H).data;
   return (x, y) => {
     const xi = Math.round(x), yi = Math.round(y);
-    return xi >= 0 && yi >= 0 && xi < W && yi < H && px[(yi * W + xi) * 4 + 3] > 0;
+    if (xi < 0 || yi < 0 || xi >= W || yi >= H) return 0;
+    const k = (yi * W + xi) * 4;
+    if (px[k + 3] === 0) return 0;
+    return px[k] > px[k + 2] ? 2 : 1;
   };
 }
 
@@ -101,9 +110,9 @@ const DIRECTIONS: [number, number, Ancre, number][] = [
   [1, 0, 'start', 0], [-1, 0, 'end', 0.5], [0, -1, 'middle', 0.8], [0, 1, 'middle', 0.9],
   [1, -1, 'start', 1.1], [1, 1, 'start', 1.2], [-1, -1, 'end', 1.4], [-1, 1, 'end', 1.5],
 ];
-const DISTANCES = [3.5, 7, 11, 16, 22, 29, 37];
+const DISTANCES = [4.5, 8, 12, 17, 23, 30, 38];
 
-function candidatsPour(x: number, y: number, w: number, surTerre: ((x: number, y: number) => boolean) | null): Candidat[] {
+function candidatsPour(x: number, y: number, w: number, fond: ((x: number, y: number) => number) | null): Candidat[] {
   const res: Candidat[] = [];
   for (const d of DISTANCES) {
     for (const [ux, uy, ancre, pref] of DIRECTIONS) {
@@ -116,9 +125,12 @@ function candidatsPour(x: number, y: number, w: number, surTerre: ((x: number, y
       const tx = Math.min(Math.max(x, bx), bx + w), ty = Math.min(Math.max(y, by), by + HAUTEUR);
       const loin = Math.hypot(tx - x, ty - y) > 9;
       let cout = pref + (d - DISTANCES[0]) * 0.35;
-      if (surTerre) {
-        const echantillons = [[bx, by + 4.5], [bx + w / 2, by + 4.5], [bx + w, by + 4.5]];
-        cout += echantillons.filter(([sx, sy]) => !surTerre(sx, sy)).length * 0.6;
+      if (fond) {
+        // Nom sur le vert de préférence, sinon sur la terre, la mer en dernier
+        for (let k = 0; k <= 4; k++) {
+          const f = fond(bx + (w * k) / 4, by + HAUTEUR / 2);
+          cout += f === 2 ? 0 : f === 1 ? 0.45 : 0.6;
+        }
       }
       if (bx < 2 || by < 2 || bx + w > W - 2 || by + HAUTEUR > H - 2) cout += 1000;
       cout += recouvrement(b, ENTETE, 0) > 0 ? 1000 : 0;
@@ -128,12 +140,14 @@ function candidatsPour(x: number, y: number, w: number, surTerre: ((x: number, y
   return res;
 }
 
-function placerNoms(villes: { name: string; lon: number; lat: number }[], geoData: unknown): Placement[] {
+function placerNoms(
+  villes: { name: string; lon: number; lat: number }[], geoData: unknown, verts: Set<string>,
+): Placement[] {
   const n = villes.length;
   const pts = villes.map(v => (projection([v.lon, v.lat]) ?? [W / 2, H / 2]) as [number, number]);
-  const surTerre = masqueTerre(geoData);
-  const points: Boite[] = pts.map(([x, y]) => [x - 2.5, y - 2.5, 5, 5]);
-  const cands = villes.map((v, i) => candidatsPour(pts[i][0], pts[i][1], largeurTexte(v.name) + 1, surTerre));
+  const fond = masqueFond(geoData, verts);
+  const points: Boite[] = pts.map(([x, y]) => [x - 3.5, y - 3.5, 7, 7]);
+  const cands = villes.map((v, i) => candidatsPour(pts[i][0], pts[i][1], largeurTexte(v.name) + 1, fond));
   // Un nom ne doit pas être plus près du point d'une autre ville que du sien
   const distBoite = ([px, py]: number[], [bx, by, bw, bh]: Boite) =>
     Math.hypot(px - Math.min(Math.max(px, bx), bx + bw), py - Math.min(Math.max(py, by), by + bh));
@@ -221,7 +235,15 @@ export function CarteVillesPoles({
       .map(v => ({ name: v.name, lon: v.lon as number, lat: v.lat as number }));
   }, [poles]);
 
-  const placements = useMemo(() => placerNoms(villes, geoData), [villes, geoData]);
+  // Recalcul seulement si les villes ou les départements changent vraiment
+  // (la page parente recrée ces listes à chaque affichage)
+  const cleVilles = JSON.stringify(villes);
+  const cleVerts = [...coveredDeptCodes].sort().join(',');
+  const placements = useMemo(
+    () => placerNoms(villes, geoData, coveredDeptCodes),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [cleVilles, cleVerts, geoData],
+  );
   const dateEdition = new Date().toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit' });
 
   return (
@@ -252,7 +274,7 @@ export function CarteVillesPoles({
               {[
                 { label: 'Édition des données au', valeur: dateEdition, style: 'bg-white' },
                 { label: 'Département sans pôle',  valeur: '',           style: 'bg-[#efefef]' },
-                { label: 'Localisation y c. antennes', valeur: '• Ville', style: 'bg-white' },
+                { label: 'Localisation y c. antennes', valeur: <><span className="inline-block w-2 h-2 rounded-full bg-[#dc2626] align-middle mr-1" />Ville</>, style: 'bg-white' },
                 { label: 'Nb pôles',               valeur: String(nbPoles),        style: 'bg-[#a6e283] font-bold' },
                 { label: 'Nb de départements couverts', valeur: String(nbDepartements), style: 'bg-[#a6e283] font-bold' },
               ].map(l => (
@@ -301,7 +323,7 @@ export function CarteVillesPoles({
             const p = placements[i];
             return (
               <Marker key={`${v.name}-${i}`} coordinates={createCoordinates(v.lon, v.lat)}>
-                <circle r={2} fill="#111827" />
+                <circle r={3} fill="#dc2626" stroke="#ffffff" strokeWidth={1} />
                 {p.trait && (
                   <line x1={0} y1={0} x2={p.trait[0]} y2={p.trait[1]} stroke="#475569" strokeWidth={0.5} />
                 )}
