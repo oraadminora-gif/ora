@@ -326,6 +326,10 @@ export function ImplantationsPoles() {
   );
 
   const { stats } = data;
+
+  // Carte des villes : sans les pôles arrêtés (ni leurs villes, ni leurs départements)
+  const polesEnActivite = data.poles.filter(p => p.etat_activite !== 'arrete');
+  const deptsEnActivite = new Set(polesEnActivite.flatMap(p => p.departments.map(d => d.code)));
   const coveragePct = Math.round((stats.total_departments_covered / 96) * 100);
 
   const EXPORT_OPTIONS = [
@@ -496,10 +500,10 @@ export function ImplantationsPoles() {
 
       {/* ── Carte des villes ───────────────────────────────── */}
       <CarteVillesPoles
-        poles={data.poles}
-        coveredDeptCodes={new Set(Object.keys(data.department_pole_map))}
-        nbPoles={stats.total_poles}
-        nbDepartements={stats.total_departments_covered}
+        poles={polesEnActivite}
+        coveredDeptCodes={deptsEnActivite}
+        nbPoles={polesEnActivite.length}
+        nbDepartements={deptsEnActivite.size}
         geoData={geoData}
         contentRef={villesRef}
         onExport={handlePrintVilles}
