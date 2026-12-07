@@ -153,11 +153,11 @@ function FAQSection({ title, faqs }: { title: string; faqs: FAQItem[] }) {
                 <ChevronDown className="w-5 h-5 text-slate-400 flex-shrink-0" />
               )}
             </button>
-            {openIndex === index && (
-              <div className="px-6 pb-4 text-slate-700 leading-relaxed">
-                {typeof faq.answer === 'string' ? <p>{faq.answer}</p> : faq.answer}
-              </div>
-            )}
+            {/* Réponse toujours présente (lisible par les moteurs de recherche),
+                masquée tant que la question n'est pas ouverte */}
+            <div hidden={openIndex !== index} className="px-6 pb-4 text-slate-700 leading-relaxed">
+              {typeof faq.answer === 'string' ? <p>{faq.answer}</p> : faq.answer}
+            </div>
           </div>
         ))}
       </div>

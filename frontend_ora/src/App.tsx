@@ -6,6 +6,7 @@ import { PublicLayout } from './layouts/PublicLayout';
 import { MemberLayout } from './layouts/MemberLayout';
 import { ProtectedRoute, ProtectedCNAdminRoute } from './routes/ProtectedRoute';
 import { MemberIndexRedirect } from './routes/MemberIndexRedirect';
+import { MetaPage } from './seo/MetaPage';
 
 // ── Pages publiques — import statique (légères, navigation instantanée) ──
 import { Home }                    from './pages/Home';
@@ -76,11 +77,13 @@ function PublicLayoutWrapper() {
   );
 }
 
-function App() {
+/** Toutes les routes du site (utilisées par le navigateur et par la
+ *  génération des pages publiques à la construction, voir scripts/prerender.mjs) */
+export function AppRoutes() {
   return (
-    <AuthProvider>
-      <Router>
+    <>
         <ScrollToTop />
+        <MetaPage />
         <Routes>
 
           {/* ── ROUTES PUBLIQUES — pas de Suspense, navigation instantanée ── */}
@@ -163,6 +166,15 @@ function App() {
           <Route path="*" element={<NotFound />} />
 
         </Routes>
+    </>
+  );
+}
+
+function App() {
+  return (
+    <AuthProvider>
+      <Router>
+        <AppRoutes />
       </Router>
     </AuthProvider>
   );

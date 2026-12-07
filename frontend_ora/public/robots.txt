@@ -1,0 +1,11 @@
+# Robots — ORA (Objectif Réussir l'Apprentissage)
+User-agent: *
+Disallow: /member/
+Disallow: /login
+Disallow: /evaluer-mentor/
+Disallow: /accepter-mentorat/
+Disallow: /charte
+Disallow: /api/
+Disallow: /shams/
+
+Sitemap: https://objectifreussirapprentissage.eu/sitemap.xml
